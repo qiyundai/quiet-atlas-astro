@@ -2,9 +2,10 @@
 import { artwork, type Project } from '../projects';
 interface Props { project: Project }
 const { project } = Astro.props;
+const isWip = project.slug === 'for-tomorrow';
 const trailers: Partial<Record<Project['slug'], string>> = {
   'darts-vs-squirts': 'Last Seat Extended · Trailer',
-  'for-tomorrow': 'Trailer excerpt',
+  'for-tomorrow': 'Trailer excerpt · Work in progress',
 };
 const label = trailers[project.slug] ?? 'Gameplay';
 ---
@@ -15,11 +16,13 @@ const label = trailers[project.slug] ?? 'Gameplay';
     <video
       aria-label={project.title + ' — ' + label}
       src={'/video/' + project.slug + '.mp4'}
+      aria-describedby={isWip ? 'build-notice' : undefined}
       muted loop playsinline preload="none" disablepictureinpicture
     ></video>
+    {isWip && <span class="build-tag">WIP build</span>}
   </div>
   <figcaption hidden>
-    {label}
+    {isWip ? <span id="build-notice">The final game may differ significantly.</span> : label}
     <button type="button" aria-label="Play video">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
         <path class="start" d="M4 2l10 6-10 6z" />
@@ -89,8 +92,9 @@ const label = trailers[project.slug] ?? 'Gameplay';
   video { opacity: 0; }
   .loaded video { opacity: 1; }
   .loaded img { visibility: hidden; }
-  figcaption { display: flex; align-items: center; justify-content: space-between; height: 46px; color: var(--muted); font-size: .9rem; }
-  button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; color: var(--ink); }
+  .build-tag { position: absolute; top: 12px; left: 12px; padding: 5px 9px; background: rgb(12 23 26 / 88%); color: white; border-radius: 5px; font-size: .75rem; font-weight: 650; line-height: 1.3; letter-spacing: .08em; text-transform: uppercase; }
+  figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; color: var(--muted); font-size: .9rem; }
+  button { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; color: var(--ink); }
   button:hover { color: var(--accent); }
   .pause, .playing .start { display: none; }
   .playing .pause { display: block; }
