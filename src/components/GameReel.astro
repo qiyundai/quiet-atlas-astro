@@ -2,7 +2,11 @@
 import { artwork, type Project } from '../projects';
 interface Props { project: Project }
 const { project } = Astro.props;
-const label = project.slug === 'for-tomorrow' || project.slug === 'darts-vs-squirts' ? 'Trailer excerpt' : 'Gameplay';
+const trailers: Partial<Record<Project['slug'], string>> = {
+  'darts-vs-squirts': 'Last Seat Extended · Trailer',
+  'for-tomorrow': 'Trailer excerpt',
+};
+const label = trailers[project.slug] ?? 'Gameplay';
 ---
 <figure class:list={['reel', project.slug]}>
   <div class="screen">
