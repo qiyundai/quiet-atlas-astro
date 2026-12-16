@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import GameReel from '../../components/GameReel.astro';
 import Icon from '../../components/Icon.astro';
 import { projects, artwork, projectPath, type Project } from '../../projects';
 
@@ -21,9 +22,11 @@ const { project, next } = Astro.props;
         <p class="lead">{project.blurb}</p>
         {project.link && <a class="pill" href={project.link.href} target="_blank" rel="noopener noreferrer">{project.link.label} <Icon name="up" /></a>}
       </div>
-      <div class:list={['frame', project.slug]}>
-        <img src={artwork(project)} alt={project.alt} fetchpriority="high" />
-      </div>
+      {project.kind === 'games' ? <GameReel project={project} /> : (
+        <div class:list={['frame', project.slug]}>
+          <img src={artwork(project)} alt={project.alt} fetchpriority="high" />
+        </div>
+      )}
     </div>
     <div class="story">
       <div>
@@ -32,6 +35,19 @@ const { project, next } = Astro.props;
       </div>
       <p class="lead">{project.story}</p>
     </div>
+    {project.slug === 'kings-search' && (
+      <section class="party" aria-label="Hero classes">
+        <img class="journey" loading="lazy" src={artwork(project)} alt={project.alt} />
+        <div class="heroes">
+          {['Warrior', 'Ranger', 'Guardian', 'Mystic'].map(hero => (
+            <figure>
+              <img src={'/images/work/' + hero.toLowerCase() + '-portrait.webp'} alt="" width="400" height="400" loading="lazy" />
+              <figcaption>{hero}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+    )}
     {project.slug === 'for-tomorrow' && <img class="tram" width="1400" height="788" loading="lazy" src="/images/work/tram.webp" alt="A passenger on the early tram looks out over the city." />}
     <div class="invitation">
       <a class="text-link" href="/#work">All work</a>
@@ -46,7 +62,16 @@ const { project, next } = Astro.props;
   .feature .lead { margin-top: 20px }
   .pill { margin-top: 30px }
   .frame { aspect-ratio: 1.5; }
-  .frame.darts-vs-squirts { aspect-ratio: 1.2 }
+  .party { margin-bottom: clamp(44px,6vw,105px); }
+  .journey { display: block; width: 100%; aspect-ratio: 2.65; object-fit: cover; border-radius: 13px; }
+  .heroes { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px,2vw,30px); margin-top: 2vw; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
+  figcaption { font: 450 clamp(1.25rem,2vw,2.5rem) var(--display); margin-top: .65em; }
+  @media(max-width: 640px) {
+    .heroes { grid-template-columns: 1fr 1fr; gap: 18px 12px; margin-top: 12px; }
+    .journey { aspect-ratio: 1.5; }
+  }
   .story { grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
   .tram { width: 100%; height: auto; margin-bottom: 6vw; border-radius: 12px; }
   @media(max-width: 930px) {

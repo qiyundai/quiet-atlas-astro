@@ -1,10 +1,20 @@
 <a class="brand" href="/" aria-label="Quiet Atlas home">
-  <svg width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-    <circle cx="20" cy="20" r="17.5" />
-    <g transform="rotate(27 20 20)">
-      <ellipse cx="20" cy="20" rx="9" ry="17.5" />
-      <path d="M2.5 20h35M5 11q15 5 30 0M5 29q15-5 30 0M20 2.5v35" />
-    </g>
-  </svg>
+  <span class="globe" aria-hidden="true"></span>
   Quiet Atlas
 </a>
+
+<style>
+  .globe {
+    width: 1.4em;
+    aspect-ratio: 1;
+    margin-top: -.14em;
+    border-radius: 50%;
+    background: url(/logo.png) 50% 24.2% / 236% no-repeat;
+    filter: grayscale(1) contrast(1.6);
+    mix-blend-mode: multiply;
+  }
+  :global([data-theme="night"]) .globe {
+    filter: grayscale(1) contrast(1.6) invert(1);
+    mix-blend-mode: screen;
+  }
+</style>

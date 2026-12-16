@@ -59,7 +59,7 @@ h1 { font-size: clamp(3.4rem, 6.25vw, 7.8rem); }
 h2 { font-size: clamp(2.55rem, 3.65vw, 5rem); }
 h3 { font-size: clamp(1.62rem, 2.04vw, 2.65rem); letter-spacing: -.03em; }
 .wrap { width: min(87.5%, 1640px); margin-inline: auto; }
-header { position: relative; z-index: 2; }
+header { position: relative; z-index: 2; background: var(--paper); }
 .bar, .actions, .brand, nav, .foot-links, .legal, .invitation, .text-link, .pill, .theme, .toggle {
   display: flex;
   align-items: center;
@@ -67,7 +67,6 @@ header { position: relative; z-index: 2; }
 .bar, .foot-links, .legal, .invitation { justify-content: space-between; }
 .bar { min-height: clamp(76px, 6vw, 100px); gap: 16px; }
 .brand { font: 520 clamp(25px, 1.93vw, 34px)/1 var(--display); letter-spacing: -.045em; word-spacing: .04em; gap: 11px; white-space: nowrap; padding-top: .14em; }
-.brand svg { margin-top: -.14em; }
 nav { gap: clamp(24px, 3vw, 60px); font-size: .965rem; font-weight: 500; }
 nav a:hover, nav a[aria-current], .text-link:hover { color: var(--accent); }
 .actions { gap: clamp(12px,1.6vw,32px); }
@@ -131,7 +130,7 @@ footer nav svg { width: 14px; height: 14px; vertical-align: middle; }
   .actions .pill { display: none; }
   .mobile-contact { display: block; }
   .brand { font-size: 24px; gap: 8px; }
-  .brand svg { width: 32px; height: 32px; }
+
   .bar { min-height: 64px; }
   .pill { padding: 13px 21px; font-size: .92rem; }
   .legal { font-size: .76rem }
