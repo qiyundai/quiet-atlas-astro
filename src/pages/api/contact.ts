@@ -3,9 +3,14 @@ import { Resend } from 'resend';
 
 export const prerender = false;
 
-const resend = new Resend(import.meta.env.RESEND_API_KEY);
+type MailEnvironment = {
+  RESEND_API_KEY?: string;
+  CONTACT_TO_EMAIL?: string;
+  RESEND_FROM_EMAIL?: string;
+  RESEND_FROM_NAME?: string;
+};
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   const contentType = request.headers.get('Content-Type') ?? '';
   if (!contentType.includes('multipart/form-data') && !contentType.includes('application/x-www-form-urlencoded')) {
     return new Response(
@@ -37,9 +42,20 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  const toEmail = import.meta.env.CONTACT_TO_EMAIL ?? 'hello@quietatlas.io';
-  const fromEmail = import.meta.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev';
-  const fromName = import.meta.env.RESEND_FROM_NAME ?? 'Quiet Atlas Contact';
+  const { runtime } = locals as Partial<import('@astrojs/cloudflare').AdvancedRuntime<MailEnvironment>>;
+  const env = runtime?.env;
+  const key = env?.RESEND_API_KEY || import.meta.env.RESEND_API_KEY;
+  if (!key) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Email delivery is unavailable here. Please email qiyund@quietatlas.io directly.' }),
+      { status: 503, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
+  const resend = new Resend(key);
+  const toEmail = env?.CONTACT_TO_EMAIL ?? import.meta.env.CONTACT_TO_EMAIL ?? 'hello@quietatlas.io';
+  const fromEmail = env?.RESEND_FROM_EMAIL ?? import.meta.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev';
+  const fromName = env?.RESEND_FROM_NAME ?? import.meta.env.RESEND_FROM_NAME ?? 'Quiet Atlas Contact';
 
   const { data, error } = await resend.emails.send({
     from: `${fromName} <${fromEmail}>`,
