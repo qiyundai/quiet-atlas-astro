@@ -1,0 +1,80 @@
+---
+import { projects, projectPath, artwork } from '../projects';
+import Icon from './Icon.astro';
+---
+<section class="wrap collection" id="work" aria-labelledby="collection-title">
+  <div class="collection-bar">
+    <h2 id="collection-title">Selected work</h2>
+    <div class="filters" role="group" aria-label="Filter projects" hidden>
+      <button data-filter="all" aria-pressed="true">All</button>
+      <button data-filter="games" aria-pressed="false">Games</button>
+      <button data-filter="web" aria-pressed="false">Web & apps</button>
+    </div>
+  </div>
+  <div class="grid">
+    {projects.map((project, index) => (
+      <a class="tile" href={projectPath(project)} data-kind={project.kind}>
+        <div class:list={['frame', project.slug]}>
+          <img src={artwork(project)} alt={project.alt} width="720" height="480" loading={index < 3 ? 'eager' : 'lazy'} />
+          {project.status === 'Coming soon' && <span class="soon">{project.status}</span>}
+        </div>
+        <div class="caption">
+          <h3>{project.title}</h3>
+          <Icon name="up" />
+        </div>
+        <p>{project.genre}</p>
+      </a>
+    ))}
+  </div>
+</section>
+
+<script>
+  const filters = document.querySelector<HTMLElement>('.filters')!;
+  const tiles = document.querySelectorAll<HTMLElement>('.tile');
+  const options = filters.querySelectorAll('button');
+  filters.hidden = false;
+  function selectFilter(filter: string) {
+    options.forEach(option => option.setAttribute('aria-pressed', String(option.dataset.filter === filter)));
+    tiles.forEach(tile => tile.hidden = filter !== 'all' && tile.dataset.kind !== filter);
+  }
+  function restoreFilter() {
+    selectFilter(history.state?.workFilter ?? 'all');
+  }
+  options.forEach(option => {
+    option.onclick = () => {
+      selectFilter(option.dataset.filter!);
+      history.replaceState({ ...history.state, workFilter: option.dataset.filter }, '');
+    };
+  });
+  restoreFilter();
+  window.addEventListener('popstate', restoreFilter);
+</script>
+
+<style>
+  .collection { padding-block: clamp(42px, 4.4vw, 85px) 6rem; }
+  .collection-bar, .caption, .filters { display: flex; align-items: center; justify-content: space-between; }
+  .collection-bar { gap: 22px; margin-bottom: clamp(24px, 2vw, 40px); flex-wrap: wrap; }
+  .filters { gap: 4px; }
+  .filters button { border-radius: 99px; font-size: .93rem; font-weight: 500; padding: 10px 19px; color: var(--muted); }
+  .filters button:hover { background: var(--wash); color: var(--ink) }
+  .filters [aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 46px 2vw; }
+  .tile { display: block; }
+  .frame { position: relative; aspect-ratio: 1.5; }
+  .tile img { transition: scale .6s cubic-bezier(.2,.6,.2,1); }
+  .tile:hover img { scale: 1.045; }
+  .caption { margin: 21px 0 6px; gap: 12px; }
+  .caption :global(svg) { flex-shrink: 0; transition: transform .25s; }
+  .tile:hover :global(svg) { transform: translate(2px,-2px) }
+  .tile p { color: var(--muted); font-size: .95rem; }
+  .soon { position: absolute; top: 16px; left: 16px; background: var(--paper); border-radius: 90px; padding: 7px 13px; font-size: .82rem; font-weight: 550; }
+  @media(max-width: 960px) {
+    .grid { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  }
+  @media(max-width: 680px) {
+    .grid { grid-template-columns: 1fr; gap: 34px; }
+    .collection-bar { flex-direction: column; align-items: flex-start; gap: 14px }
+    .filters button { padding: 10px 16px; font-size: .9rem; }
+    .collection { padding-block: 36px 3rem; }
+  }
+</style>

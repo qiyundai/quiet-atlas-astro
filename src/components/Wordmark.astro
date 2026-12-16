@@ -1,0 +1,20 @@
+<a class="brand" href="/" aria-label="Quiet Atlas home">
+  <span class="globe" aria-hidden="true"></span>
+  Quiet Atlas
+</a>
+
+<style>
+  .globe {
+    width: 1.4em;
+    aspect-ratio: 1;
+    margin-top: -.14em;
+    border-radius: 50%;
+    background: url(/logo.png) 50% 24.2% / 236% no-repeat;
+    filter: grayscale(1) contrast(1.6);
+    mix-blend-mode: multiply;
+  }
+  :global([data-theme="night"]) .globe {
+    filter: grayscale(1) contrast(1.6) invert(1);
+    mix-blend-mode: screen;
+  }
+</style>

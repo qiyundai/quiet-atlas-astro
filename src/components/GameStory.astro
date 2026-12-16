@@ -1,0 +1,241 @@
+---
+import Icon from './Icon.astro';
+import { artwork, type Project } from '../projects';
+
+interface Props { project: Project }
+const { project } = Astro.props;
+
+const locations = [
+  ['high-rise', 'High Rise', 'A construction site at sunset', 'The Toybox rides a steel beam suspended from a crane. The easiest place to jump aboard keeps changing.'],
+  ['tiny-tides', 'Tiny Tides', 'A glass tunnel winding through an aquarium', 'A moving walkway circles the aquarium. Ride it past the rays and jellyfish or step off to let a rival drift into view.'],
+  ['playground', 'Playground', 'The playground seen from above', 'The scoring zone sits on a spinning merry-go-round. Even when you stand still, your view of the park keeps turning.'],
+];
+
+const heroes = [
+  ['Warrior', 'Heavy Blow costs you a little health. Spend it to finish a fight before the enemy gets another turn.'],
+  ['Ranger', 'Hamstring leaves an enemy vulnerable. Follow it with Puncture to double the damage of that second hit.'],
+  ['Guardian', 'Taunt draws an attack away from a friend. Play Endure to halve the hit when it lands on you.'],
+  ['Mystic', 'Build up Hex on an enemy, then switch to Harvest to turn those stacks into protection for the whole party.'],
+];
+---
+{project.slug === 'darts-vs-squirts' && (
+  <>
+    <section class="chapter">
+      <div>
+        <p class="status">Darts or Squirts?</p>
+        <h2>Who gets the last word on the playground?</h2>
+      </div>
+      <div>
+        <p>Imagine you’re defending the merry-go-round. The other team is one good push away from taking it, and you’re running low. Where you go next depends on which side you picked.</p>
+        <p>On Team Darts, you can scramble after the foam darts scattered across the ground. On Team Squirts, the fountains and spray hoops are your lifeline. You know exactly where to refill. So does the other team.</p>
+        <p>Pick one of six toys, bring a flying companion and join either team. Skye can leap over a crowd to land right in the middle of the action. Pepper can spin in place and send that same crowd flying. Try putting them on the same team.</p>
+      </div>
+    </section>
+    <section class="gallery">
+      <h2>Three of the eight arenas</h2>
+      <div class="places">
+        {locations.map(([id, title, alt, detail]) => (
+          <div>
+            <img src={'/images/work/' + id + '.webp'} alt={alt} loading="lazy" />
+            <h3>{title}</h3>
+            <p>{detail}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section class="chapter">
+      <div>
+        <p class="status">Six ways to play</p>
+        <h2>Someone has to stay at the pump.</h2>
+      </div>
+      <div>
+        <p>In <strong>Air Support</strong>, each team has a balloon. If yours touches the ground, you’re out. A teammate can pump it back up, but who’s going to volunteer when the other balloon is almost down too?</p>
+        <p>In <strong>Hold the Toybox</strong>, a single rival standing in the zone stops you scoring. In <strong>Flag Run</strong>, you can bring their flag all the way home and still have to wait for a friend to recover yours.</p>
+        <p>In <strong>Corner Office</strong>, everyone gets one turn as CEO. Keep your last boss standing longer than theirs. For a straight race to the most knockouts, play <strong>Deathmatch</strong> alone or share the score in <strong>Team Deathmatch</strong>.</p>
+        <p>Play against bots on Windows, share a screen with up to four people, or send friends a room code for an online match with up to eight players and bots in total.</p>
+      </div>
+    </section>
+  </>
+)}
+
+{project.slug === 'kings-search' && (
+  <>
+    <section class="chapter">
+      <div>
+        <p class="status">The pursuit</p>
+        <h2>How old are those tracks?</h2>
+      </div>
+      <div>
+        <p>You spend one of the party’s tracking supplies at a fork in the road. The tracks lead east, but the convoy has moved twice since it passed this way. You have one search left between you. Spend it at the next junction, or trust the trail and save it for the mountains?</p>
+        <p>Every three new places your party visits, the convoy moves. Splitting up lets you cover more roads, but a discovery on either road counts toward the same three. Backtracking is free. Between battles you can put the game down for the night without giving the convoy a head start.</p>
+        <p>If the abductors cross the border, you’ll have to beat the stage boss to pick up the trail again. You have five stages to catch them.</p>
+      </div>
+    </section>
+    <img class="panorama" loading="lazy" src={artwork(project)} alt={project.alt} />
+    <section class="gallery">
+      <h2>Four seats at the table</h2>
+      <p>Start with ten cards. Pick a deck for your class or put one together from cards you’ve unlocked. A fight won by one hero clears the road for everybody, so you can take on a bandit alone or gather friends for a tougher encounter.</p>
+      <p>In battle, you can see what the enemy intends to do next. You draw a hand and spend energy to play cards. If the bandit is about to hit you for nine, is it worth spending your last point of energy on a block? That depends on what the next hero can do.</p>
+      <div class="heroes">
+        {heroes.map(([hero, detail]) => (
+          <div>
+            <img src={'/images/work/' + hero.toLowerCase() + '-portrait.webp'} alt="" width="400" height="400" loading="lazy" />
+            <h3>{hero}</h3>
+            <p>{detail}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section class="chapter">
+      <div>
+        <p class="status">The escort</p>
+        <h2>Now they’re hunting you.</h2>
+      </div>
+      <div>
+        <p>The princess is on the battlefield when you catch the convoy. An attack that hits everyone can hurt her too. Keep a healing card in hand and pay attention to who’s about to take damage.</p>
+        <p>After the rescue, one hero takes the escort. Enemies left on the map start hunting you. Every move the escort makes brings them a road closer, even on familiar ground. The rest of the party can scout ahead and clear a blockade while the escort stays put. Suddenly the quiet road you cleared an hour ago looks like the best way home.</p>
+        <p>Get every surviving hero and the princess to the same camp, town or cleared exit. Then vote together on whether to leave.</p>
+      </div>
+    </section>
+  </>
+)}
+
+{project.slug === 'bullet-well' && (
+  <>
+    <section class="chapter">
+      <div>
+        <p class="status">A single-player arcade climb</p>
+        <h2>That ledge was safe a second ago.</h2>
+      </div>
+      <div>
+        <p>You’re halfway through a jump when a red dot comes back off the opposite wall. It’s heading for the little white platform you picked out on the way up. You have just enough time to change your mind.</p>
+        <p>Move left or right, tap jump for a short hop, or hold it to stretch for a higher ledge. Your injured arm swings as you move. Every shot kicks it around again, so even standing in the same spot twice can send a bullet somewhere new.</p>
+        <p>The well lays out a fresh set of platforms each run. A good first jump buys you a moment to read the next few. A bad one can leave you underneath your own ricochet.</p>
+      </div>
+    </section>
+    <section class="illustrated">
+      <img src={artwork(project)} alt={project.alt} loading="lazy" />
+      <div>
+        <h2>The first 50 points</h2>
+        <p>Your score remembers the highest point you reach. Slip down a ledge and you keep the points. Fall too far below the screen and the run ends.</p>
+        <p>Every 25 points, new bullets get another bounce. At 50, crawlers start coming up the walls. Each one gets a single leap at the spot where it saw you. Move away in time and it drops past you. Sometimes a stray shot catches it first.</p>
+      </div>
+    </section>
+    <section class="chapter">
+      <div>
+        <p class="status">Quiet Atlas’s first game</p>
+        <h2>One more jump</h2>
+      </div>
+      <div>
+        <p>The well has no top. That little number in the dark is the height to beat. As it ticks up, the shots come closer together and the crawlers get faster. Eventually you’re looking for a gap in a pattern you made three jumps ago.</p>
+        <p>Play on Windows, Linux or Android. Your best score stays on your device between runs.</p>
+      </div>
+    </section>
+  </>
+)}
+
+{project.slug === 'for-tomorrow' && (
+  <>
+    <section class="chapter">
+      <div>
+        <p class="status">The Smallest War</p>
+        <h2>Eleanor falls off her bicycle.</h2>
+      </div>
+      <div>
+        <p>Inside the city, the morning shift is trying to get to market. The road is blocked, the perimeter is open and the patrol has five people to spare. This is your first command.</p>
+        <p>Send everyone to the market and the barracks on the south road may be left undefended. Send someone down a side street and you might find a stranded worker who can cut the road repairs in half. You’ll know you’ve won when people start walking to work again.</p>
+        <p>Outside, someone puts a bandage on a child’s knee.</p>
+      </div>
+    </section>
+    <div class="prints">
+      <img src="/images/work/bicycle.webp" alt="Eleanor’s yellow bicycle lies on its side beside a spilled basket of apples." loading="lazy" />
+      <img src="/images/work/bandage.webp" alt="A bandage across Eleanor’s knee beside the front wheel." loading="lazy" />
+    </div>
+    <section class="chapter">
+      <div>
+        <p class="status">The campaign</p>
+        <h2>The world inside her grows up, too.</h2>
+      </div>
+      <div>
+        <p>Years later, Eleanor is doing her homework when her life changes. She has leukemia. Inside her body, a factory is turning out duplicate shipments, and the people who keep the city running have to work out what’s going wrong.</p>
+        <p>You lead the crews who make up her immune system. In one district you’ll build a supply network and keep the foundry running. In another, a courier arrives with two different manifests. Someone has to check the cargo before it gets through the gate.</p>
+        <p>Each mission begins with its own crews, buildings and resources. The people you meet along the way carry the story from one district to the next.</p>
+      </div>
+    </section>
+    <img class="tram" src="/images/work/tram.webp" alt="A passenger on the early tram looks out over the city." loading="lazy" />
+    <section class="chapter">
+      <div>
+        <p class="status">In the trailer</p>
+        <h2>A Breath of Air</h2>
+      </div>
+      <div>
+        <p>The canal divides the valley. Your airworks sit on one bank. On the other, a spreading colony is sending roots toward the intakes. Mara needs a crew across the water, and the lookouts have just spotted movement at both bridges.</p>
+        <p>Hold a switchyard long enough to expose a root. A repair crew can speed up the job, but that same crew could be restoring pressure back at the airworks. Take the hill clinic and your people can recover in the field. Secure the weather station and you buy time between waves of seeds.</p>
+        <p>All that work, on both sides of the canal, goes into something Eleanor does thousands of times a day. She takes a breath.</p>
+      </div>
+    </section>
+  </>
+)}
+
+{project.link && (
+  <div class="destination">
+    <a class="pill" href={project.link.href} target="_blank" rel="noopener noreferrer">
+      {project.link.label} <Icon name="up" />
+    </a>
+  </div>
+)}
+
+<style>
+  .destination { margin: -1rem 0 clamp(42px, 5vw, 80px); display: flex; justify-content: center; }
+  .destination a { text-align: center; }
+  .chapter, .illustrated {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    gap: 6vw;
+    align-items: start;
+    padding-block: clamp(48px, 5.5vw, 100px);
+    border-top: 1px solid var(--line);
+  }
+  .illustrated { grid-template-columns: 1fr 1fr; align-items: center; }
+  .chapter h2, .gallery h2, .illustrated h2 { font-size: clamp(2.25rem, 3.25vw, 4.1rem); }
+  p:not(.status) {
+    color: var(--muted);
+    font-size: clamp(1.06rem, 1.3vw, 1.36rem);
+    line-height: 1.64;
+    max-width: 62ch;
+    text-wrap: pretty;
+  }
+  strong { font-weight: 600; color: var(--ink); }
+  p + p, h2 + p { margin-top: 1em; }
+  img { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .panorama { aspect-ratio: 2.35; object-fit: cover; object-position: center 38%; }
+  .tram { aspect-ratio: 16/9; }
+  .prints, .places, .heroes { display: grid; gap: clamp(18px, 2vw, 36px); }
+  .prints { grid-template-columns: repeat(2, 1fr); }
+  .prints img { aspect-ratio: 3; object-fit: cover; }
+  .gallery { padding-bottom: clamp(48px, 5.5vw, 100px); }
+  .panorama + .gallery { padding-top: clamp(42px, 4vw, 78px); }
+  .places, .heroes { margin-top: clamp(26px, 2.5vw, 46px); }
+  .places { grid-template-columns: repeat(3, 1fr); }
+  .places img { aspect-ratio: 16/10; object-fit: cover; }
+  .heroes { grid-template-columns: repeat(4, 1fr); }
+  h3 { margin: .65em 0 .32em; }
+  h3 + p:not(.status) { font-size: clamp(1rem, 1.1vw, 1.2rem); line-height: 1.52; }
+  @media(max-width: 930px) {
+    .chapter, .illustrated { grid-template-columns: 1fr; gap: 22px; }
+    .heroes { grid-template-columns: 1fr 1fr; row-gap: 32px; }
+    .places { grid-template-columns: 1fr; gap: 32px; }
+    .places img { aspect-ratio: 2.2; }
+    .illustrated img { max-width: 570px; }
+    .panorama { aspect-ratio: 1.7; }
+  }
+  @media(max-width: 640px) {
+    .prints { grid-template-columns: 1fr; gap: 12px; }
+    .chapter, .illustrated { padding-block: 38px; }
+    .places img { aspect-ratio: 16/10; }
+    .heroes { grid-template-columns: 1fr; }
+    .heroes > div { display: grid; grid-template-columns: 29% 1fr; gap: 0 17px; }
+    .heroes img { grid-row: span 2; }
+    .heroes h3 { margin-top: 0; }
+  }
+</style>

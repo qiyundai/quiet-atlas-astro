@@ -1,0 +1,101 @@
+---
+import { artwork, type Project } from '../projects';
+interface Props { project: Project }
+const { project } = Astro.props;
+const isWip = project.slug === 'for-tomorrow';
+const trailers: Partial<Record<Project['slug'], string>> = {
+  'darts-vs-squirts': 'Last Seat Extended · Trailer',
+  'for-tomorrow': 'Trailer excerpt · Work in progress',
+};
+const label = trailers[project.slug] ?? 'Gameplay';
+---
+<figure class:list={['reel', project.slug]}>
+  <div class="screen">
+    <img src={project.slug === 'bullet-well' ? '/images/work/climb.webp' : artwork(project)}
+         alt={project.slug === 'bullet-well' ? 'A tiny climber jumping between ledges inside the well.' : project.alt} fetchpriority="high" />
+    <video
+      aria-label={project.title + ' — ' + label}
+      src={'/video/' + project.slug + '.mp4'}
+      aria-describedby={isWip ? 'build-notice' : undefined}
+      muted loop playsinline preload="none" disablepictureinpicture
+    ></video>
+    {isWip && <span class="build-tag">WIP build</span>}
+  </div>
+  <figcaption hidden>
+    {isWip ? <span id="build-notice">The final game may differ significantly.</span> : label}
+    <button type="button" aria-label="Play video">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path class="start" d="M4 2l10 6-10 6z" />
+        <path class="pause" d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z" />
+      </svg>
+    </button>
+  </figcaption>
+</figure>
+
+<script>
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelectorAll<HTMLElement>('.reel').forEach(reel => {
+    const video = reel.querySelector('video')!;
+    const caption = reel.querySelector('figcaption')!;
+    const button = reel.querySelector('button')!;
+    let requested = !motion.matches;
+    let visible = false;
+
+    function updatePlayback() {
+      if (requested && visible && !document.hidden) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    }
+
+    function reflectPlayback() {
+      reel.classList.toggle('playing', !video.paused);
+      button.setAttribute('aria-label', video.paused ? 'Play video' : 'Pause video');
+    }
+
+    video.addEventListener('playing', () => {
+      reel.classList.add('loaded');
+      reflectPlayback();
+    });
+    video.addEventListener('pause', reflectPlayback);
+    video.addEventListener('error', () => {
+      requested = false;
+      caption.hidden = true;
+      reel.classList.remove('loaded');
+    });
+    button.onclick = () => {
+      requested = video.paused;
+      updatePlayback();
+    };
+    motion.addEventListener('change', () => {
+      requested = !motion.matches;
+      updatePlayback();
+    });
+    document.addEventListener('visibilitychange', updatePlayback);
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      updatePlayback();
+    }).observe(video);
+    caption.hidden = false;
+  });
+</script>
+
+<style>
+  .reel { margin: 0; width: 100%; min-width: 0; }
+  .screen { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 13px; background: var(--wash); }
+  .bullet-well { max-width: min(425px, 48svh); justify-self: center; }
+  .bullet-well .screen { aspect-ratio: 2/3; }
+  .kings-search .screen { aspect-ratio: 6/5; }
+  img, video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  img { object-fit: cover; }
+  video { opacity: 0; }
+  .loaded video { opacity: 1; }
+  .loaded img { visibility: hidden; }
+  .build-tag { position: absolute; top: 12px; left: 12px; padding: 5px 9px; background: rgb(12 23 26 / 88%); color: white; border-radius: 5px; font-size: .75rem; font-weight: 650; line-height: 1.3; letter-spacing: .08em; text-transform: uppercase; }
+  figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; color: var(--muted); font-size: .9rem; }
+  button { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; color: var(--ink); }
+  button:hover { color: var(--accent); }
+  .pause, .playing .start { display: none; }
+  .playing .pause { display: block; }
+</style>

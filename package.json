@@ -2,7 +2,7 @@
   "name": "quiet-atlas",
   "type": "module",
   "version": "1.0.0",
-  "description": "Quiet Atlas - A calm, deliberate studio with two creative outputs: web development and indie games",
+  "description": "Quiet Atlas - Quiet Atlas, an independent studio making games, websites and apps",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -11,6 +11,8 @@
   "dependencies": {
     "@astrojs/cloudflare": "^8.1.0",
     "@astrojs/sitemap": "~3.1.6",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "astro": "^4.16.0",
     "resend": "^6.9.2",
     "turndown": "^7.2.0"
