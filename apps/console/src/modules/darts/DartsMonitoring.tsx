@@ -1,3 +1,4 @@
+import AlphaReport from "./AlphaReport";
 import { useEffect, useRef, useState } from "react";
 type Budgets = {
   rooms: number;
@@ -276,6 +277,8 @@ export default function DartsMonitoring() {
   const peak = Math.max(1, ...buckets.map(([, count]) => count));
   return (
     <div className="darts-monitoring">
+      <AlphaReport />
+      <h2>Legacy connection monitoring</h2>
       <form
         className="panel monitor-filters"
         onSubmit={(event) => {

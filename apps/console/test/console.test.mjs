@@ -270,3 +270,20 @@ test('published build probes use the fixed website, bounded metadata and no arbi
   }
   globalThis.fetch=()=>new Promise(()=>{});const start=Date.now();assert.equal((await website.publishedWebsite()).available,false);assert.ok(Date.now()-start<4000);
 });
+
+test('alpha shows only allowlisted owner data and fails closed without a service', async () => {
+  const path = 'https://console.test/api/games/darts-vs-squirts/alpha';
+  const headers = {'Cf-Access-Jwt-Assertion':await token()};
+  const missing = runtime();
+  assert.equal((await missing.dispatchFetch(path,{headers})).status,503);
+  const note = {day:'2026-12-20',build:'0.1.4-dev.165',mode:'menu',rating:4,topic:'general',message:'Works well'};
+  const mf = runtime(env,{DARTS_ALPHA:async request => {
+    assert.equal(request.url,'https://console-service.internal/summary');
+    return Response.json({version:1,since:note.day,counts:[],notes:[{...note,playerId:'hidden'}],secret:'hidden'});
+  }});
+  assert.equal((await mf.dispatchFetch(path)).status,401);
+  const response = await mf.dispatchFetch(path,{headers});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+  assert.deepEqual(await response.json(),{since:note.day,counts:[],notes:[note]});
+});

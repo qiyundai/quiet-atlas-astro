@@ -4,7 +4,7 @@ import type { Overview, Resource, ServiceStatus } from '../shared/contracts';
 const TIMEOUT_MS = 3000;
 const MAX_HEALTH_BYTES = 4096;
 
-export async function boundedJson(response: Response): Promise<unknown> {
+export async function boundedJson(response: Response, limit = MAX_HEALTH_BYTES): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Missing health response');
   let bytes = 0;
@@ -14,7 +14,7 @@ export async function boundedJson(response: Response): Promise<unknown> {
       const part = await reader.read();
       if (part.done) break;
       bytes += part.value.byteLength;
-      if (bytes > MAX_HEALTH_BYTES) throw new Error('Oversized health response');
+      if (bytes > limit) throw new Error('Oversized health response');
       chunks.push(part.value);
     }
   } finally { await reader.cancel().catch(() => {}); }
