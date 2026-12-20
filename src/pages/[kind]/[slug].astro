@@ -22,7 +22,7 @@ const { project, next } = Astro.props;
         <h1>{project.title}</h1>
         <p class="lead">{project.blurb}</p>
         {project.link && <a class="pill" href={project.link.href} target="_blank" rel="noopener noreferrer">{project.link.label} <Icon name="up" /></a>}
-        {project.slug === 'darts-vs-squirts' && <a class="text-link community" href="/discord" target="_blank" rel="noopener noreferrer">Find players on Discord <Icon name="up" /></a>}
+        {project.slug === 'darts-vs-squirts' && <a class="text-link community" href="/discord/dvs" target="_blank" rel="noopener noreferrer">Find players on Discord <Icon name="up" /></a>}
       </div>
       {project.kind === 'games' ? <GameReel project={project} /> : (
         <div class:list={['frame', project.slug]}>

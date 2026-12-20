@@ -1,12 +1,4 @@
-import type { APIRoute } from 'astro';
+import { discordInvite } from '../discord';
 
 export const prerender = false;
-
-export const GET: APIRoute = () => new Response(null, {
-  status: 302,
-  headers: {
-    Location: 'https://discord.gg/qVGfQSsRHy',
-    'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
-  },
-});
+export const GET = discordInvite('5P4UmSZH75');
