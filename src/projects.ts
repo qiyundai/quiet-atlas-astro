@@ -6,8 +6,8 @@ export const projects = [
     genre: 'Multiplayer arena game',
     alt: 'Two tiny toy rivals sprint across a kitchen counter with foam darts and water jets.',
     blurb: 'A third-person party shooter played at toy height. Pick a side in a foam-dart and water fight that spills out of the kitchen and onto a construction site high above the city.',
-    status: 'Early Access coming soon',
-    link: { label: 'Wishlist on Epic Games Store', href: 'https://store.epicgames.com/p/darts-vs-squirts-81f764' },
+    status: 'Windows · Early Access',
+    link: { label: 'Play on Epic Games Store', href: 'https://store.epicgames.com/p/darts-vs-squirts-81f764' },
   },
   {
     slug: 'lacuna',
