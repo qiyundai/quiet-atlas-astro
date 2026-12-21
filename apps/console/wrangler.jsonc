@@ -15,6 +15,7 @@
     { "binding": "DARTS_SIGNALING", "service": "darts-vs-squirts-signaling" },
     { "binding": "KINGS_ADMIN", "service": "kings-search-admin", "entrypoint": "ConsoleService" },
     { "binding": "KINGS_STAGE", "service": "kings-search-admin-staging", "entrypoint": "ConsoleService" },
+    { "binding": "DARTS_ALPHA", "service": "darts-vs-squirts-feedback", "entrypoint": "ConsoleService" },
     { "binding": "DARTS_OPS", "service": "darts-vs-squirts-ops", "entrypoint": "ConsoleService" }
   ],
   "observability": {

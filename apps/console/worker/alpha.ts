@@ -20,13 +20,13 @@ function summary(data: unknown) {
   const notes = raw.notes.map(({day,build,mode,rating,topic,message}) => {
     if (typeof build !== 'string' || !/^\d{1,3}\.\d{1,3}\.\d{1,3}-dev\.\d{1,6}$/.test(build) ||
       ![...modes,'menu'].includes(mode) || ![1,2,3,4].includes(rating) || !topics.includes(topic) ||
-      typeof message !== 'string' || message.length > 400) throw Error();
+      typeof message !== 'string' || [...message].length > 200) throw Error();
     return {day:date(day),build,mode,rating,topic,message};
   });
   return {since:date(raw.since),counts,notes};
 }
 
-export async function alphaApi(request: Request, env: Cloudflare.Env & {DARTS_ALPHA?: Fetcher}): Promise<Response | null> {
+export async function alphaApi(request: Request, env: Cloudflare.Env): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== '/api/games/darts-vs-squirts/alpha') return null;
   if (request.method !== 'GET') return new Response(null, {status:405, headers:{Allow:'GET'}});
