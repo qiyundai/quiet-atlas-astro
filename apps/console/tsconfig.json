@@ -4,5 +4,8 @@
     "lib": ["ES2022", "DOM"], "strict": true, "skipLibCheck": true,
     "allowImportingTsExtensions": true, "noEmit": true, "jsx": "react-jsx", "resolveJsonModule": true, "allowSyntheticDefaultImports": true
   },
-  "include": ["worker/**/*.ts", "shared/**/*.ts", "src/scripts/**/*.ts", "src/modules/**/*.ts", "src/modules/**/*.tsx", "worker-configuration.d.ts"]
+  "include": [
+    "worker/**/*.ts", "shared/**/*.ts", "src/**/*.ts", "src/**/*.tsx",
+    "test/browser/**/*.ts", "playwright.config.ts", "worker-configuration.d.ts"
+  ]
 }

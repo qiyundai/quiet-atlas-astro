@@ -37,10 +37,7 @@ export function Users() {
   const resource = useResource(() => fetchUsers(list.options), [list.key]);
   return (
     <>
-      <PageHeader
-        title="Players"
-        description="Find accounts, review their characters, and resolve account issues."
-      />
+      <PageHeader title="Players" />
       <ListToolbar
         search={list.options.search!}
         onSearch={(value) => list.update("search", value)}

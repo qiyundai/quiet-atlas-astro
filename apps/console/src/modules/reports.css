@@ -1,0 +1,126 @@
+.rating-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rating-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--gap);
+  align-items: center;
+  padding-block: var(--space-4);
+  border-top: var(--rule) solid var(--line);
+}
+
+.rating-row:last-child {
+  padding-bottom: 0;
+}
+
+.rating-row p,
+.rating-summary span,
+.rating-key {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.rating-measure {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rating-summary,
+.rating-key {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  flex-wrap: wrap;
+}
+
+.rating-summary {
+  justify-content: space-between;
+}
+
+.rating-good { --rating-color: var(--positive); }
+.rating-improve { --rating-color: var(--warning); }
+.rating-poor { --rating-color: var(--danger); }
+
+.rating-bar {
+  display: block;
+  width: 100%;
+  height: var(--gauge-height);
+  border-radius: var(--radius-round);
+}
+
+.rating-bar rect {
+  fill: var(--rating-color);
+}
+
+.rating-key span::before {
+  content: "";
+  display: inline-block;
+  width: var(--dot);
+  height: var(--dot);
+  margin-right: var(--space-1);
+  border-radius: var(--radius-round);
+  background: var(--rating-color);
+}
+
+.budget-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.budget-bar[data-over="true"] {
+  color: var(--danger);
+  --meter-color: var(--danger);
+}
+
+.worker-table thead th:not(:first-child),
+.worker-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.worker-table th[scope="row"] {
+  text-align: left;
+  white-space: nowrap;
+  font-weight: var(--weight-medium);
+}
+
+.worker-table small {
+  display: block;
+}
+
+.worker-table meter {
+  margin-top: var(--space-1);
+}
+
+.account-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.account-totals dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.account-totals dd {
+  text-align: right;
+  font-weight: var(--weight-bold);
+}
+
+@media (max-width: 48rem) {
+  .rating-row,
+  .account-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rating-row {
+    gap: var(--space-2);
+  }
+}

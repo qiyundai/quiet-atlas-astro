@@ -1,17 +1,23 @@
 /** Versioned, sanitized responses. No player records, credentials or raw logs. */
-export type ResourceId = 'kings-search' | 'darts-vs-squirts' | 'quiet-atlas' | 'nomadic-hearth' | 'lacuna';
+import type { ResourceId } from './registry';
+export type { ResourceId } from './registry';
 export type Availability = 'reachable' | 'unavailable' | 'unknown';
 export type Migration = 'linked' | 'planned';
-export interface Resource {
-  id: ResourceId;
+export interface ResourceDefinition {
+  id: string;
   name: string;
   kind: 'game' | 'site' | 'app';
-  path: string;
+  snapshot?: readonly (readonly [key: string, label: string])[];
+  audit?: `/api/${string}`;
   description: string;
   migration: Migration;
   legacyAdmin?: string;
   publicUrl?: string;
   capabilities: readonly string[];
+}
+export interface Resource extends ResourceDefinition {
+  id: ResourceId;
+  path: string;
 }
 export interface ServiceStatus {
   resourceId: ResourceId;

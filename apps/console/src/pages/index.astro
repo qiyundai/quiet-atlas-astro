@@ -1,17 +1,57 @@
 ---
 import Console from '../layouts/Console.astro';
+import Icon from '../components/Icon.astro';
 import { resources } from '../../shared/registry';
+const connected = resources.filter(resource => resource.migration === 'linked');
+const kinds = { site: 'Website', app: 'Application', game: 'Game' };
 ---
-<Console title="Your ecosystem, together." eyebrow="Overview" description="A shared workspace for Quiet Atlas games, websites and infrastructure.">
-  <section class="status-section" aria-labelledby="services-heading">
-    <div class="section-heading"><div><h2 id="services-heading">Services</h2><p id="checked-at" aria-live="polite">Availability has not been checked.</p></div><button id="refresh" type="button">Check availability <span aria-hidden="true">↻</span></button></div>
-    <div class="resource-grid">{resources.map(resource => <article class="card" data-resource={resource.id}>
-      <div class="card-top"><span class="eyebrow">{{site:'Website',game:'Game',app:'Application'}[resource.kind]}</span><span class="badge" data-status>Not checked</span></div>
-      <h3><a href={resource.path}>{resource.name}</a></h3><p>{resource.description}</p>
-      <p class="status-detail" data-detail>Availability and monitoring appear here once connected.</p>
-      {['kings-search','darts-vs-squirts'].includes(resource.id) && <p data-summary="">Current game snapshot has not been checked.</p>}
-      <div class="card-foot"><a href={resource.path}>Open workspace <span aria-hidden="true">→</span></a><span>{resource.migration === 'planned' ? 'Planned' : resource.kind==='site'?'Website':'Connected module'}</span></div>
-    </article>)}</div>
+<Console title="Overview">
+  <button type="button" class="primary" id="refresh" slot="actions">
+    <Icon name="refresh" /><span>Refresh</span>
+  </button>
+  <section class="panel directory" aria-labelledby="services">
+    <div class="section-heading">
+      <div>
+        <h2 id="services">Service status</h2>
+        <p id="checked-at" role="status">Checking availability…</p>
+      </div>
+      <span id="reachability" hidden></span>
+    </div>
+    <div class="directory-columns" aria-hidden="true"><span>Service</span><span>Availability</span><span>Response time</span></div>
+    <ul>
+      {connected.map(resource => (
+        <li data-resource={resource.id}>
+          <a class="directory-row" href={resource.path}>
+            <span class="resource-name">
+              <span class="symbol"><Icon name={resource.id} fallback={resource.kind} /></span>
+              <span>{resource.name}<small>{kinds[resource.kind]}</small></span>
+            </span>
+            <span class="badge" data-status>Checking</span>
+            <span class="latency"><meter aria-hidden="true" hidden></meter><span data-duration>—</span></span>
+            <Icon name="next" />
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p class="caption" id="probe-note">Bars compare response times for this check. Reachability alone doesn’t confirm gameplay readiness.</p>
   </section>
-  <section class="split"><div class="panel"><p class="eyebrow">The shared picture</p><h2>Operations in one place</h2><p>Review game administration, connection quality, admission and account usage from the shared workspace. Unconnected sources are labeled explicitly.</p><a href="/infrastructure/">View infrastructure →</a></div><div class="panel"><p class="eyebrow">Administration</p><h2>Changes with a shared history</h2><p>Game backends retain their own data and commit console changes with a durable audit record. Existing dashboards remain available during final migration checks.</p><a href="/activity/">View activity →</a></div></section>
+  <section class="stack" aria-labelledby="games">
+    <h2 id="games">Game snapshots</h2>
+    <div class="snapshots">
+      {connected.filter(resource => resource.snapshot).map(resource => (
+        <article class="panel stack" data-snapshot={resource.id}>
+          <div class="section-heading">
+            <h3><a href={resource.path}>{resource.name} <Icon name="next" /></a></h3>
+            <span class="badge" data-readiness>Checking</span>
+          </div>
+          <dl>
+            {resource.snapshot?.map(([key, label]) => (
+              <div><dt>{label}</dt><dd data-key={key}>—</dd></div>
+            ))}
+          </dl>
+          <p class="caption" data-collected role="status">Loading game data…</p>
+        </article>
+      ))}
+    </div>
+  </section>
 </Console>

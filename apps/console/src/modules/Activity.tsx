@@ -1,124 +1,96 @@
-import { useEffect, useState } from "react";
-type Event = {
-  resourceId: string;
-  requestId: string;
-  occurredAt: string;
-  actorSubject: string;
-  action: string;
-  targetId: string;
-  outcome: string;
-};
+import { useEffect, useState } from 'react';
+import { resources } from '../../shared/registry';
+import type { AdminAuditEvent } from '../../shared/contracts';
+import { readJson } from '../lib/read';
+import { Timestamp } from './Report';
+
+const sources = resources.flatMap(({ audit, id, name }) => audit ? [{ audit, id, name }] : []);
+const tones = { succeeded: 'positive', rejected: 'warning', failed: 'danger' };
+type Event = AdminAuditEvent & { game: string };
+
+async function history(source: typeof sources[number], environment: string) {
+  const separator = source.audit.includes('?') ? '&' : '?';
+  const path = `${source.audit}${separator}environment=${environment}` as const;
+  const body = await readJson<{ ok: boolean; data: AdminAuditEvent[] }>(path);
+  if (body.ok !== true || !Array.isArray(body.data)) throw Error();
+  return body.data.map(row => ({ ...row, game: source.name, resourceId: source.id }));
+}
+
 export default function Activity() {
-  const [environment, setEnvironment] = useState("production"),
-    [rows, setRows] = useState<Event[]>([]),
-    [errors, setErrors] = useState<string[]>([]),
-    [busy, setBusy] = useState(false);
+  const [environment, setEnvironment] = useState('production');
+  const [game, setGame] = useState('');
+  const [rows, setRows] = useState<Event[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(true);
+
   async function refresh() {
     setBusy(true);
     setRows([]);
     setErrors([]);
-    const sources = [
-      ["King’s Search", "/api/kings/audit?limit=100&environment="],
-      ["Darts vs Squirts", "/api/games/darts-vs-squirts/audit?environment="],
-    ];
-    const results = await Promise.allSettled(
-      sources.map(async ([, path]) => {
-        const response = await fetch(path + environment, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(15000),
-        });
-        if (
-          !response.ok ||
-          !response.headers.get("content-type")?.includes("application/json")
-        )
-          throw Error();
-        const body: { ok: boolean; data: Event[] } = await response.json();
-        if (body.ok !== true || !Array.isArray(body.data)) throw Error();
-        return body.data as Event[];
-      }),
-    );
-    setRows(
-      results
-        .flatMap((result) =>
-          result.status === "fulfilled" ? result.value : [],
-        )
-        .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
-    );
-    setErrors(
-      results.flatMap((result, index) =>
-        result.status === "rejected"
-          ? [sources[index][0] + " activity is unavailable."]
-          : [],
-      ),
-    );
+    const results = await Promise.allSettled(sources.map(source => history(source, environment)));
+    setRows(results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
+      .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)));
+    setErrors(results.flatMap((result, index) => result.status === 'rejected'
+      ? [sources[index].name + ' activity is unavailable.'] : []));
     setBusy(false);
   }
-  useEffect(() => {
-    void refresh();
-  }, [environment]);
+  useEffect(() => { void refresh(); }, [environment]);
+  const visible = rows.filter(row => !game || row.resourceId === game);
   return (
-    <section className="panel">
+    <section className="panel stack" aria-labelledby="history">
       <div className="section-heading">
-        <label className="environment-picker">
-          Environment
-          <select
-            disabled={busy}
-            value={environment}
-            onChange={(event) => setEnvironment(event.target.value)}
-          >
+        <div>
+          <h2 id="history">Administrative changes</h2>
+          <p>Latest 100 actions and rejections per game</p>
+        </div>
+        <button type="button" disabled={busy} onClick={refresh}>Refresh</button>
+      </div>
+      <div className="toolbar">
+        <label className="toolbar">Environment
+          <select disabled={busy} value={environment} onChange={event => setEnvironment(event.target.value)}>
             <option value="production">Production</option>
             <option value="staging">Staging</option>
           </select>
         </label>
-        <button disabled={busy} onClick={() => void refresh()}>
-          {busy ? "Loading…" : "Refresh activity"}
-        </button>
+        <label className="toolbar">Game
+          <select value={game} onChange={event => setGame(event.target.value)}>
+            <option value="">All games</option>
+            {sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
+          </select>
+        </label>
       </div>
-      <p>
-        Latest 100 records from each game backend. Includes committed actions
-        and recorded domain rejections. Access denials and transient failures
-        appear in Worker logs using the request ID.
-      </p>
-      {errors.map((error) => (
-        <p key={error} className="notice" role="alert">
-          {error}
-        </p>
-      ))}
-      {!busy && !rows.length && !errors.length && (
-        <p>No recorded console changes in this environment.</p>
-      )}
-      <div className="table-scroll">
-        <table className="audit-table">
-          <thead>
-            <tr>
-              {[
-                "Time",
-                "Game",
-                "Action",
-                "Target",
-                "Outcome",
-                "Actor subject",
-                "Request",
-              ].map((label) => (
-                <th key={label}>{label}</th>
+      {errors.map(error => <p className="notice" key={error} role="alert">{error}</p>)}
+      {busy && <p role="status">Loading activity…</p>}
+      {!busy && !visible.length && !errors.length && <p>No changes recorded for this selection.</p>}
+      {!!visible.length && (
+        <div className="table-scroll" role="region" aria-label="Activity history" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>{['Time', 'Game', 'Action', 'Outcome', 'Request'].map(label => <th key={label} scope="col">{label}</th>)}</tr>
+            </thead>
+            <tbody>
+              {visible.map(row => (
+                <tr key={row.resourceId + row.requestId}>
+                  <td><Timestamp value={row.occurredAt} /></td>
+                  <th scope="row">{row.game}</th>
+                  <td>{row.action.replaceAll('_', ' ')}</td>
+                  <td><span className={`badge ${tones[row.outcome] ?? ''}`}>{row.outcome}</span></td>
+                  <td>
+                    <details>
+                      <summary>Details</summary>
+                      <dl>
+                        <dt>Target</dt><dd><code>{row.targetId || '—'}</code></dd>
+                        <dt>Actor subject</dt><dd><code>{row.actorSubject}</code></dd>
+                        <dt>Request ID</dt><dd><code>{row.requestId}</code></dd>
+                      </dl>
+                    </details>
+                  </td>
+                </tr>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.resourceId + row.requestId}>
-                <td>{new Date(row.occurredAt).toLocaleString()}</td>
-                <td>{row.resourceId}</td>
-                <td>{row.action}</td>
-                <td>{row.targetId || "—"}</td>
-                <td>{row.outcome}</td>
-                <td>{row.actorSubject}</td>
-                <td>{row.requestId}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

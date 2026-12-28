@@ -1,87 +1,49 @@
-import { useEffect, useState } from "react";
-import { fetchAudit, type AuditEvent } from "../api";
+import { useState } from "react";
+import { eventsPerPage, fetchAudit } from "../api";
+import { DataTable } from "../components/DataTable";
+import { Badge, PageHeader, ResourceState, useResource } from "../components/Resource";
+
 export function AuditPage() {
-  const [rows, setRows] = useState<AuditEvent[]>([]),
-    [offset, setOffset] = useState(0),
-    [total, setTotal] = useState(0),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError("");
-    fetchAudit(offset)
-      .then((result) => {
-        if (alive) {
-          setRows(result.data ?? []);
-          setTotal(result.total ?? 0);
-        }
-      })
-      .catch((failure) => {
-        if (alive) setError(failure.message);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [offset]);
+  const [offset, setOffset] = useState(0);
+  const activity = useResource(() => fetchAudit(offset), [offset]);
   return (
-    <section className="panel">
-      <h2>Administration activity</h2>
-      <p>
-        Committed changes and rejected commands are recorded by the game
-        backend. Retrying an uncertain request uses the same command key.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {loading ? (
-        <p>Loading activity…</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                {[
-                  "Time",
-                  "Action",
-                  "Target",
-                  "Outcome",
-                  "Actor subject",
-                  "Request",
-                ].map((label) => (
-                  <th key={label}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.requestId}>
-                  <td>{new Date(row.occurredAt).toLocaleString()}</td>
-                  <td>{row.action}</td>
-                  <td>{row.targetId || "—"}</td>
-                  <td>{row.outcome}</td>
-                  <td>{row.actorSubject}</td>
-                  <td>{row.requestId}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p>{total} events</p>
-      <button
-        disabled={loading || offset === 0}
-        onClick={() => setOffset(Math.max(0, offset - 50))}
-      >
-        Previous
-      </button>{" "}
-      <button
-        disabled={loading || offset + 50 >= total}
-        onClick={() => setOffset(offset + 50)}
-      >
-        Next
-      </button>
-    </section>
+    <>
+      <PageHeader
+        title="Activity"
+        description="Changes and rejected actions recorded by King’s Search."
+        actions={<button onClick={activity.reload} disabled={activity.loading}>Refresh</button>}
+      />
+      <ResourceState {...activity} retry={activity.reload}>
+        <DataTable
+          rows={activity.data ?? []}
+          getRowKey={(row) => row.requestId}
+          columns={[
+            { key: "occurredAt", label: "Time", render: (row) => new Date(row.occurredAt).toLocaleString() },
+            { key: "action", label: "Action", render: (row) => row.action.replace(/_/g, " ") },
+            { key: "outcome", label: "Outcome", render: (row) => <Badge value={row.outcome} /> },
+            { key: "targetId", label: "Target", render: (row) => row.targetId || "—" },
+            {
+              key: "requestId",
+              label: "Request",
+              render: (row) => (
+                <details>
+                  <summary>Details</summary>
+                  <dl>
+                    <dt>Actor subject</dt>
+                    <dd><code>{row.actorSubject}</code></dd>
+                    <dt>Request ID</dt>
+                    <dd><code>{row.requestId}</code></dd>
+                  </dl>
+                </details>
+              ),
+            },
+          ]}
+          total={activity.total}
+          limit={eventsPerPage}
+          offset={offset}
+          onPageChange={setOffset}
+        />
+      </ResourceState>
+    </>
   );
 }

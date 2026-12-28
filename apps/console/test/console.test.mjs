@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { join, relative, sep } from 'node:path';
 import { build } from 'esbuild';
 import { Miniflare, Log, LogLevel, convertV4MiniflareOptions } from 'miniflare';
 import { generateKeyPair, exportJWK, SignJWT, createLocalJWKSet } from 'jose';
@@ -68,14 +69,20 @@ test('local auth exemption is limited to configured local loopback URLs', async 
 
 test('real Worker and real built assets deny anonymous or forged access on every route', async () => {
   const mf = runtime();
-  const html = await readFile('dist/index.html', 'utf8');
-  const assetPaths = [...html.matchAll(/(?:src|href)="(\/_astro\/[^\"]+)"/g)].map(match => match[1]);
-  assert.ok(assetPaths.length >= 2);
-  for (const path of ['/', '/games/kings-search/', '/apps/lacuna/', '/logo.png', ...assetPaths, '/api/session', '/api/overview', '/api/sites/quiet-atlas', '/api/apps/lacuna', '/anything']) {
+  const files = await readdir('dist', { recursive: true, withFileTypes: true });
+  const assets = files.filter(file => file.isFile()).map(file =>
+    '/' + relative('dist', join(file.parentPath, file.name)).split(sep).join('/')
+  );
+  assert.ok(assets.includes('/logo.png'));
+  assert.ok(assets.some(path => path.endsWith('.woff2')));
+  for (const path of ['/', '/games/kings-search/', '/apps/lacuna/', ...assets, '/api/session', '/api/overview', '/api/sites/quiet-atlas', '/api/apps/lacuna', '/anything']) {
     const response = await mf.dispatchFetch(`https://admin.quietatlas.io${path}`);
     assert.equal(response.status, 401, `${path}: ${response.status === 401 ? '' : await response.clone().text()}`);
     assert.match(response.headers.get('cache-control'), /no-store/);
     assert.equal(response.headers.get('x-frame-options'), 'DENY');
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.equal((await response.json()).error, 'access_denied');
   }
   const forged = await mf.dispatchFetch('https://quiet-atlas-console.example.workers.dev/', { headers: { 'Cf-Access-Jwt-Assertion': 'forged' } });
@@ -89,10 +96,17 @@ test('real Worker and real built assets deny anonymous or forged access on every
 test('valid owner can load actual pages/assets and APIs without API-to-HTML fallback', async () => {
   const mf = runtime();
   const headers = { 'Cf-Access-Jwt-Assertion': await token() };
-  for (const path of ['/', '/games/kings-search/', '/games/darts-vs-squirts/', '/games/nomadic-hearth/', '/sites/quiet-atlas/', '/apps/lacuna/', '/infrastructure/', '/activity/', '/404.html']) {
+  const catalog = await mf.dispatchFetch('https://admin.quietatlas.io/api/resources', { headers });
+  const { resources } = await catalog.json();
+  const paths = resources.map(resource => resource.path);
+  assert.equal(new Set(paths).size, resources.length);
+  for (const path of ['/', ...paths, '/infrastructure/', '/activity/', '/404.html']) {
     const response = await mf.dispatchFetch(`https://admin.quietatlas.io${path}`, { headers });
     assert.equal(response.status, 200, path);
-    assert.match(await response.text(), /Quiet Atlas Console/);
+    const html = await response.text();
+    assert.match(html, /Quiet Atlas Console/);
+    assert.equal(html.match(/<h1\b/g)?.length, 1, path);
+    for (const destination of paths) assert.ok(html.includes(`href="${destination}"`), path);
   }
   assert.equal((await mf.dispatchFetch('https://admin.quietatlas.io/logo.png', { headers })).status, 200);
   const session = await mf.dispatchFetch('https://admin.quietatlas.io/api/session', { headers });
@@ -124,7 +138,7 @@ test('Lacuna returns only agreed operational totals and fails closed on missing 
   const response = await mf.dispatchFetch(url, {headers});
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /no-store/);
-  assert.deepEqual(await response.json(), summary);
+  assert.deepEqual(await response.json(), { schemaVersion: 1, ...summary });
   omitMetric = true;
   assert.equal((await mf.dispatchFetch(url, {headers})).status, 503);
   assert.equal((await mf.dispatchFetch(url + '?account=someone', {headers})).status, 400);

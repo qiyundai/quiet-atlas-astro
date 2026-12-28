@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fetchCharacter, reviveCharacter } from "../api";
-import { Confirm } from "../components/Confirm";
+import { Confirm } from "../../Confirm";
 import { DataTable } from "../components/DataTable";
 import {
   PageHeader,
@@ -29,7 +29,7 @@ export function CharacterDetail() {
   });
   return (
     <>
-      <Link className="back-link" to="/characters">
+      <Link to="/characters">
         ← All characters
       </Link>
       {notice && (
@@ -48,26 +48,23 @@ export function CharacterDetail() {
                   <Badge value={data.character.is_alive ? "alive" : "fallen"} />
                   {!data.character.is_alive && (
                     <button
-                      className="admin-btn admin-btn-primary"
+                      className="primary"
                       onClick={() => setConfirm(true)}
                     >
                       Revive character
                     </button>
                   )}
-                  <button className="admin-btn" onClick={resource.reload}>
+                  <button onClick={resource.reload}>
                     Refresh
                   </button>
                 </>
               }
             />
-            <dl className="detail-grid">
+            <dl className="detail-grid panel">
               <div>
                 <dt>Player</dt>
                 <dd>
-                  <Link
-                    className="text-link"
-                    to={`/users/${data.character.user_id}`}
-                  >
+                  <Link to={`/users/${data.character.user_id}`}>
                     {data.character.user_name}
                   </Link>
                 </dd>
@@ -88,12 +85,12 @@ export function CharacterDetail() {
               </div>
             </dl>
             <div className="section-heading">
-              <h2>
+              <h3>
                 Card collection{" "}
                 <span className="muted">({data.cardPool.length})</span>
-              </h2>
+              </h3>
             </div>
-            <section className="admin-surface card-collection">
+            <section className="panel card-collection">
               {data.cardPool.length ? (
                 data.cardPool.map((card) => (
                   <span
@@ -108,16 +105,16 @@ export function CharacterDetail() {
                 <p className="muted">No cards retained yet.</p>
               )}
             </section>
-            <div className="section-heading mt-8">
-              <h2>
+            <div className="section-heading">
+              <h3>
                 Saved decks <span className="muted">({decks.size})</span>
-              </h2>
+              </h3>
             </div>
             <div className="deck-grid">
               {decks.size ? (
                 [...decks].map(([id, deck]) => (
-                  <section className="admin-surface deck-card" key={id}>
-                    <h3>{deck.name}</h3>
+                  <section className="panel deck-card" key={id}>
+                    <h4>{deck.name}</h4>
                     <p className="muted">{deck.cards.length} cards</p>
                     <ul>
                       {deck.cards.map((name, i) => (
@@ -127,11 +124,11 @@ export function CharacterDetail() {
                   </section>
                 ))
               ) : (
-                <div className="admin-surface empty-state">No saved decks.</div>
+                <div className="panel">No saved decks.</div>
               )}
             </div>
-            <div className="section-heading mt-8">
-              <h2>Campaign history</h2>
+            <div className="section-heading">
+              <h3>Campaign history</h3>
             </div>
             <DataTable
               rows={data.campaigns}

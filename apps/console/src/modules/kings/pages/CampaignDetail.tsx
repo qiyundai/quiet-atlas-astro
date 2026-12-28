@@ -14,7 +14,7 @@ export function CampaignDetail() {
   const data = resource.data;
   return (
     <>
-      <Link className="back-link" to="/campaigns">
+      <Link to="/campaigns">
         ← All campaigns
       </Link>
       <ResourceState {...resource} retry={resource.reload}>
@@ -26,13 +26,13 @@ export function CampaignDetail() {
               actions={
                 <>
                   <Badge value={data.campaign.status} />
-                  <button className="admin-btn" onClick={resource.reload}>
+                  <button onClick={resource.reload}>
                     Refresh
                   </button>
                 </>
               }
             />
-            <dl className="detail-grid">
+            <dl className="detail-grid panel">
               <div>
                 <dt>Stage</dt>
                 <dd>{data.campaign.stage}</dd>
@@ -53,15 +53,12 @@ export function CampaignDetail() {
               </div>
             </dl>
             <div className="section-heading">
-              <h2>
+              <h3>
                 Party members{" "}
                 <span className="muted">({data.enrollments.length})</span>
-              </h2>
-              <Link
-                className="text-link"
-                to={`/active?search=${encodeURIComponent(id)}`}
-              >
-                View tracking slots ↗
+              </h3>
+              <Link to={`/active?search=${encodeURIComponent(id)}`}>
+                View tracking slots
               </Link>
             </div>
             <DataTable
@@ -72,10 +69,7 @@ export function CampaignDetail() {
                   key: "character_name",
                   label: "Character",
                   render: (row) => (
-                    <Link
-                      className="text-link"
-                      to={`/characters/${row.character_id}`}
-                    >
+                    <Link to={`/characters/${row.character_id}`}>
                       {row.character_name}
                     </Link>
                   ),
@@ -84,7 +78,7 @@ export function CampaignDetail() {
                   key: "user_name",
                   label: "Player",
                   render: (row) => (
-                    <Link className="text-link" to={`/users/${row.user_id}`}>
+                    <Link to={`/users/${row.user_id}`}>
                       {row.user_name}
                     </Link>
                   ),

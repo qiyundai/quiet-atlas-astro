@@ -6,7 +6,7 @@ import {
   deleteActiveCampaignByCampaign,
   type ActiveCampaign,
 } from "../api";
-import { Confirm } from "../components/Confirm";
+import { Confirm } from "../../Confirm";
 import { DataTable, type Column } from "../components/DataTable";
 import {
   ListToolbar,
@@ -31,7 +31,7 @@ export function ActiveCampaigns() {
       key: "character_name",
       label: "Character",
       render: (row) => (
-        <Link className="text-link" to={`/characters/${row.character_id}`}>
+        <Link to={`/characters/${row.character_id}`}>
           {row.character_name}
         </Link>
       ),
@@ -40,7 +40,7 @@ export function ActiveCampaigns() {
       key: "user_name",
       label: "Player",
       render: (row) => (
-        <Link className="text-link" to={`/users/${row.user_id}`}>
+        <Link to={`/users/${row.user_id}`}>
           {row.user_name ?? row.user_id}
         </Link>
       ),
@@ -49,7 +49,7 @@ export function ActiveCampaigns() {
       key: "campaign_id",
       label: "Campaign",
       render: (row) => (
-        <Link className="text-link" to={`/campaigns/${row.campaign_id}`}>
+        <Link to={`/campaigns/${row.campaign_id}`}>
           <code>{row.campaign_id}</code>
         </Link>
       ),
@@ -68,9 +68,8 @@ export function ActiveCampaigns() {
       key: "actions",
       label: "Recovery actions",
       render: (row) => (
-        <div className="flex gap-2">
+        <div className="toolbar">
           <button
-            className="admin-btn"
             onClick={() =>
               setAction({
                 type: "character",
@@ -82,7 +81,6 @@ export function ActiveCampaigns() {
             Clear character
           </button>
           <button
-            className="admin-btn"
             onClick={() =>
               setAction({
                 type: "campaign",
@@ -99,14 +97,10 @@ export function ActiveCampaigns() {
   ];
   return (
     <>
-      <PageHeader
-        title="Campaign slots"
-        description="Review active reservations and completed journeys awaiting dismissal."
-      />
-      <div className="info-note">
-        Clearing a slot removes resume tracking and releases the character. It
-        does not end a campaign or remove a player from its live game. Use
-        recovery actions only for stale entries.
+      <PageHeader title="Campaign slots" />
+      <div className="notice">
+        Only clear stale slots. Clearing releases the character and removes resume tracking.
+        The campaign and its party stay active.
       </div>
       {notice && (
         <p className="success-note" role="status">
@@ -152,7 +146,7 @@ export function ActiveCampaigns() {
           const result = await (action.type === "character"
             ? deleteActiveCampaignByCharacter(action.id)
             : deleteActiveCampaignByCampaign(action.id));
-          setNotice(`${result.deleted ?? 0} tracking entries cleared.`);
+          setNotice(result.deleted == null ? "Tracking cleared." : `${result.deleted} tracking entries cleared.`);
           setAction(null);
           resource.reload();
         }}

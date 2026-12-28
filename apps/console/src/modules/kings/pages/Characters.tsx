@@ -45,10 +45,7 @@ export function Characters() {
   const resource = useResource(() => fetchCharacters(list.options), [list.key]);
   return (
     <>
-      <PageHeader
-        title="Characters"
-        description="Inspect hero progression, saved decks, and campaign history."
-      />
+      <PageHeader title="Characters" />
       <ListToolbar
         search={list.options.search!}
         onSearch={(value) => list.update("search", value)}

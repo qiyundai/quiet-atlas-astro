@@ -3,10 +3,11 @@ import { Link } from "react-router-dom";
 import {
   fetchInviteCodes,
   createInviteCodes,
+  maxInviteCount,
   deleteInviteCode,
   type InviteCode,
 } from "../api";
-import { Confirm } from "../components/Confirm";
+import { Confirm } from "../../Confirm";
 import { DataTable, type Column } from "../components/DataTable";
 import {
   ListToolbar,
@@ -17,13 +18,16 @@ import {
   Badge,
 } from "../components/Resource";
 import { formatDateTime } from "../format";
+const defaultBatchSize = 5;
+const visibleCodeRows = 10;
+
 export function InviteCodes() {
   const list = useListOptions();
   const resource = useResource(
     () => fetchInviteCodes(list.options),
     [list.key],
   );
-  const [count, setCount] = useState("5");
+  const [count, setCount] = useState(String(defaultBatchSize));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<string[]>([]);
@@ -73,7 +77,7 @@ export function InviteCodes() {
       label: "Redeemed by",
       render: (row) =>
         row.used_by && row.used_by !== "[deleted]" ? (
-          <Link className="text-link" to={`/users/${row.used_by}`}>
+          <Link to={`/users/${row.used_by}`}>
             {row.used_by}
           </Link>
         ) : (
@@ -91,7 +95,7 @@ export function InviteCodes() {
       render: (row) =>
         !row.used_by && (
           <button
-            className="admin-btn admin-btn-danger"
+            className="danger"
             onClick={() => setTarget(row.code)}
           >
             Delete
@@ -101,43 +105,37 @@ export function InviteCodes() {
   ];
   return (
     <>
-      <PageHeader
-        title="Invite codes"
-        description="Create invitations and follow their journey from issued to redeemed."
-      />
-      <section className="admin-surface invite-generator">
+      <PageHeader title="Invitations" />
+      <section className="panel section-heading invite-generator">
         <div>
-          <h2>Create invitations</h2>
-          <p>Generate up to 50 single-use codes at a time.</p>
+          <h3>Create invitations</h3>
+          <p>Create up to {maxInviteCount} single-use codes.</p>
         </div>
         <form
-          className="flex gap-2 items-center"
+          className="toolbar"
           onSubmit={(event) => {
             event.preventDefault();
             void generate();
           }}
         >
-          <label htmlFor="invite-count" className="sr-only">
-            Number of invitations
-          </label>
+          <label htmlFor="invite-count">Count</label>
           <input
             id="invite-count"
             type="number"
             min={1}
-            max={50}
+            max={maxInviteCount}
             required
             step={1}
-            className="admin-input"
             value={count}
             onChange={(event) => setCount(event.target.value)}
           />
-          <button className="admin-btn admin-btn-primary" disabled={busy}>
+          <button className="primary" disabled={busy}>
             {busy ? "Creating…" : "Create codes"}
           </button>
         </form>
       </section>
       {error && (
-        <p role="alert" className="inline-error">
+        <p role="alert" className="notice">
           {error}
         </p>
       )}
@@ -146,7 +144,6 @@ export function InviteCodes() {
           <div className="section-heading">
             <strong>{created.length} invitations created</strong>
             <button
-              className="admin-btn"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(created.join("\n"));
@@ -161,7 +158,13 @@ export function InviteCodes() {
               {copied ? "Copied" : "Copy codes"}
             </button>
           </div>
-          <pre className="generated-codes">{created.join("\n")}</pre>
+          <textarea
+            readOnly
+            className="generated-codes"
+            aria-label="Created invitations"
+            rows={Math.min(visibleCodeRows, created.length)}
+            value={created.join("\n")}
+          />
         </section>
       )}
       <ListToolbar
@@ -192,6 +195,7 @@ export function InviteCodes() {
           if (!target) return;
           await deleteInviteCode(target);
           setCreated((previous) => previous.filter((code) => code !== target));
+          setCopied(false);
           setTarget(null);
           resource.reload();
         }}

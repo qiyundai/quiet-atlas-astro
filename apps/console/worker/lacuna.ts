@@ -20,7 +20,7 @@ export async function lacunaApi(request: Request, env: Cloudflare.Env): Promise<
       return value;
     };
     return Response.json({
-      checkedAt: new Date(raw.checkedAt).toISOString(), healthy: raw.healthy,
+      schemaVersion: 1, checkedAt: new Date(raw.checkedAt).toISOString(), healthy: raw.healthy,
       lastMaintenance: raw.lastMaintenance === null ? null : number('lastMaintenance'),
       paidAccounts: number('paidAccounts'), syncBytes: number('syncBytes'), syncLimitBytes: number('syncLimitBytes'),
       signInAttempts: number('signInAttempts'), budgetMicros: number('budgetMicros'), budgetLimitMicros: number('budgetLimitMicros')

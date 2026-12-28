@@ -1,0 +1,155 @@
+.kings-admin {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kings-admin .game-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.kings-admin .game-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: var(--space-3);
+  border-bottom: var(--stroke) solid transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.kings-admin .game-tabs a:hover,
+.kings-admin .game-tabs a[aria-current] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+
+.kings-admin .game-tabs a[aria-current] {
+  border-color: currentColor;
+}
+
+.kings-admin .campaign-shares,
+.kings-admin .deck-grid,
+.kings-admin .detail-grid {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--input-min)), 1fr));
+}
+
+.kings-admin .campaign-shares {
+  padding-top: var(--gap);
+  border-top: var(--rule) solid var(--line);
+}
+
+.kings-admin .campaign-share {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.kings-admin .campaign-share p,
+.kings-admin .records > .section-heading,
+.kings-admin .detail-grid dt {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.kings-admin .search-form {
+  flex: auto;
+  max-width: var(--readable);
+  flex-wrap: nowrap;
+}
+
+.kings-admin .search-form input {
+  flex: auto;
+  min-width: 0;
+}
+
+.kings-admin .records {
+  min-width: 0;
+  padding: 0;
+}
+
+.kings-admin .records .table-scroll {
+  border-radius: inherit;
+}
+
+.kings-admin .records > .section-heading {
+  padding: var(--space-3) var(--panel-padding);
+  border-top: var(--rule) solid var(--line);
+}
+
+.kings-admin .records td {
+  white-space: nowrap;
+}
+
+.kings-admin .records details dl {
+  white-space: normal;
+  min-width: var(--input-min);
+}
+
+.kings-admin dl dd {
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-medium);
+}
+
+.kings-admin .danger-zone {
+  border-top: var(--rule) solid var(--line);
+  padding-top: var(--gap);
+}
+
+.kings-admin .danger-zone h3 {
+  color: var(--danger);
+}
+
+.kings-admin .card-collection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.kings-admin .card-chip {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--subtle);
+  font-size: var(--text-sm);
+}
+
+.kings-admin .deck-card ul {
+  padding-left: var(--space-5);
+  margin: var(--space-3) 0 0;
+}
+
+.kings-admin .invite-generator input {
+  width: calc(2 * var(--control-height));
+}
+
+.kings-admin .generated-codes {
+  width: 100%;
+  margin-top: var(--space-3);
+  font-family: var(--mono);
+  resize: vertical;
+}
+
+.kings-admin .success-note {
+  background: var(--positive-soft);
+  color: var(--positive);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+}
+
+@media (max-width: 48rem) {
+  .kings-admin .game-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--metric-min), 1fr));
+  }
+
+  .kings-admin .game-tabs a {
+    padding-inline: var(--space-1);
+    justify-content: center;
+  }
+}

@@ -12,6 +12,7 @@
     "types": "wrangler types --strict-vars false",
     "check": "tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
+    "test:browser": "playwright test",
     "validate": "npm run types && npm test && npm run check && wrangler deploy --dry-run --env=",
     "predeploy": "node tools/check-deploy.mjs",
     "deploy": "npm run validate && node tools/deploy.mjs"
@@ -19,11 +20,16 @@
   "overrides": {
     "@astrojs/react": {
       "@vitejs/plugin-react": "6.1.1"
+    },
+    "svgo": {
+      "css-what": "8.1.0",
+      "css-select": "7.0.0"
     }
   },
   "dependencies": {
-    "@astrojs/react": "7.0.1",
-    "astro": "7.4.13",
+    "@astrojs/react": "7.1.11",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "astro": "7.5.3",
     "jose": "6.2.12",
     "oxc-transform-react": "0.145.0",
     "react": "19.3.0",
@@ -31,12 +37,11 @@
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.3.3",
+    "@playwright/test": "1.65.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "miniflare": "5.20261201.0-beta",
-    "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "wrangler": "4.171.0"
   }

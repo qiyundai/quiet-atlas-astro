@@ -14,35 +14,32 @@ export function Layout() {
   const [environment, changeEnvironment] = useState("production");
   return (
     <>
-      <label className="environment-picker">
-        Environment{" "}
-        <select
-          value={environment}
-          onChange={(event) => {
-            setEnvironment(event.target.value);
-            changeEnvironment(event.target.value);
-          }}
-        >
-          <option value="production">Production</option>
-          <option value="staging">Staging</option>
-        </select>
-      </label>
-      <p className="notice">
-        {environment === "production"
-          ? "Actions affect live game data."
-          : "Actions affect the staging database."}{" "}
-        Clearing a slot removes database tracking; it does not stop an ongoing
-        game. Reviving a character restores the saved character, not an ongoing
-        campaign.
-      </p>
-      <nav className="game-tabs" aria-label="King’s administration">
+      <div className="toolbar">
+        <label className="toolbar">
+          Environment
+          <select
+            value={environment}
+            onChange={(event) => {
+              setEnvironment(event.target.value);
+              changeEnvironment(event.target.value);
+            }}
+          >
+            <option value="production">Production</option>
+            <option value="staging">Staging</option>
+          </select>
+        </label>
+        <span className={environment === "production" ? "badge warning" : "badge info"} role="status">
+          {environment === "production" ? "Changes affect live data" : "Changes affect staging"}
+        </span>
+      </div>
+      <nav className="game-tabs" aria-label="King’s Search administration">
         {sections.map(([to, label]) => (
           <NavLink key={to} to={to} end={to === "/"}>
             {label}
           </NavLink>
         ))}
       </nav>
-      <div className="game-workspace" key={environment}>
+      <div className="stack" key={environment}>
         <Outlet />
       </div>
     </>

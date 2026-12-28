@@ -1,11 +1,83 @@
 import { Link } from "react-router-dom";
-import { fetchStats, fetchCampaigns } from "../api";
+import { fetchStats, fetchCampaigns, type Stats } from "../api";
 import { PageHeader, ResourceState, useResource } from "../components/Resource";
 import { DataTable } from "../components/DataTable";
 import { campaignColumns } from "./Campaigns";
+
+const recentCampaignLimit = 5;
+const percentage = new Intl.NumberFormat(undefined, { style: "percent" });
+
+function CampaignShare({
+  label,
+  count,
+  total,
+  detail,
+  to,
+}: {
+  label: string;
+  count: number;
+  total: number;
+  detail: string;
+  to: string;
+}) {
+  const measured = Number.isFinite(count) && Number.isFinite(total);
+  const ratio = measured && total > 0 ? count / total : null;
+  return (
+    <div className="campaign-share">
+      <div className="section-heading">
+        <Link to={to}>{label}</Link>
+        {ratio != null && <strong>{percentage.format(ratio)}</strong>}
+      </div>
+      {ratio != null && <meter aria-label={label} value={count} max={total} />}
+      <p>{measured ? detail : "Unavailable"}</p>
+    </div>
+  );
+}
+
+function GameSummary({ data }: { data: Stats }) {
+  return (
+    <section className="panel stack" aria-label="Game totals">
+      <div className="metrics">
+        {[
+          { label: "Registered players", value: data.totalUsers, to: "/users" },
+          { label: "Characters", value: data.totalCharacters, to: "/characters" },
+          { label: "Active slots", value: data.activeSlots, to: "/active" },
+          { label: "Unused invitations", value: data.availableInvites, to: "/invite-codes?status=unused" },
+        ].map(({ label, value, to }) => (
+          <Link className="metric" key={to} to={to}>
+            <span>{label}</span>
+            <strong>{value?.toLocaleString() ?? "Unavailable"}</strong>
+          </Link>
+        ))}
+      </div>
+      <div className="campaign-shares">
+        <CampaignShare
+          label="Active campaigns"
+          count={data.activeCampaigns}
+          total={data.totalCampaigns}
+          detail={data.totalCampaigns
+            ? `${data.activeCampaigns?.toLocaleString()} of ${data.totalCampaigns.toLocaleString()}, including lobbies and planning`
+            : "No campaigns yet"}
+          to="/campaigns?status=active"
+        />
+        <CampaignShare
+          label="Campaign win rate"
+          count={data.totalWins}
+          total={data.completedCampaigns}
+          detail={data.completedCampaigns
+            ? `${data.totalWins?.toLocaleString()} wins in ${data.completedCampaigns.toLocaleString()} completed campaigns`
+            : "No completed campaigns yet"}
+          to="/campaigns?status=complete"
+        />
+      </div>
+    </section>
+  );
+}
+
 export function Dashboard() {
   const stats = useResource(fetchStats);
-  const recent = useResource(() => fetchCampaigns({ limit: 5 }));
+  const recent = useResource(() => fetchCampaigns({ limit: recentCampaignLimit }));
+  const sharedError = stats.error && stats.error === recent.error;
   const refresh = () => {
     stats.reload();
     recent.reload();
@@ -13,121 +85,32 @@ export function Dashboard() {
   return (
     <>
       <PageHeader
-        eyebrow="Your workspace at a glance"
         title="Overview"
-        description="A clear view of the players and journeys in your realm."
         actions={
-          <button className="admin-btn" onClick={refresh}>
-            ↻ Refresh overview
+          <button onClick={refresh} disabled={stats.loading || recent.loading}>
+            Refresh
           </button>
         }
       />
-      <ResourceState {...stats} retry={stats.reload}>
-        {stats.data && (
-          <>
-            <div className="metric-grid">
-              {[
-                {
-                  label: "Total players",
-                  value: stats.data.totalUsers,
-                  to: "/users",
-                  note: "Registered accounts",
-                  symbol: "◎",
-                },
-                {
-                  label: "Characters",
-                  value: stats.data.totalCharacters,
-                  to: "/characters",
-                  note: "Heroes in the realm",
-                  symbol: "♙",
-                },
-                {
-                  label: "Active campaigns",
-                  value: stats.data.activeCampaigns,
-                  to: "/campaigns?status=active",
-                  note: "Includes lobbies & planning",
-                  symbol: "⚑",
-                },
-                {
-                  label: "Campaign win rate",
-                  value: stats.data.completedCampaigns
-                    ? `${Math.round((stats.data.totalWins / stats.data.completedCampaigns) * 100)}%`
-                    : "—",
-                  to: "/campaigns?status=complete",
-                  note: `${stats.data.totalWins} wins / ${stats.data.completedCampaigns} completed`,
-                  symbol: "↗",
-                },
-              ].map((metric) => (
-                <Link className="metric-card" key={metric.label} to={metric.to}>
-                  <div>
-                    <span>{metric.label}</span>
-                    <span className="metric-symbol" aria-hidden="true">
-                      {metric.symbol}
-                    </span>
-                  </div>
-                  <strong>
-                    {typeof metric.value === "number"
-                      ? metric.value.toLocaleString()
-                      : metric.value}
-                  </strong>
-                  <small>{metric.note}</small>
-                </Link>
-              ))}
-            </div>
-            <div className="overview-columns">
-              <section className="admin-surface overview-panel">
-                <p className="eyebrow">CAMPAIGN OPERATIONS</p>
-                <h2>Keep the party moving.</h2>
-                <p>
-                  Review character reservations and clear stale tracking entries
-                  when a player needs help.
-                </p>
-                <div className="overview-count">
-                  <strong>{stats.data.activeSlots}</strong>
-                  <span>active character slots</span>
-                </div>
-                <Link className="admin-btn admin-btn-primary" to="/active">
-                  Manage campaign slots <span aria-hidden="true">↗</span>
-                </Link>
-              </section>
-              <section className="admin-surface overview-panel">
-                <p className="eyebrow">ACCESS MANAGEMENT</p>
-                <h2>Welcome the next adventurers.</h2>
-                <p>
-                  Create invite codes, check redemption, and remove unused
-                  invitations.
-                </p>
-                <div className="overview-count">
-                  <strong>{stats.data.availableInvites}</strong>
-                  <span>invitations available</span>
-                </div>
-                <Link className="admin-btn" to="/invite-codes">
-                  Manage invitations <span aria-hidden="true">↗</span>
-                </Link>
-              </section>
-            </div>
-          </>
-        )}
+      <ResourceState {...stats} retry={sharedError ? refresh : stats.reload}>
+        {stats.data && <GameSummary data={stats.data} />}
       </ResourceState>
-      <section className="mt-8">
-        <div className="section-heading">
-          <div>
-            <h2>Recent campaigns</h2>
-            <p>The latest journeys created by your players.</p>
-          </div>
-          <Link to="/campaigns" className="text-link">
-            View all campaigns ↗
-          </Link>
-        </div>
-        <ResourceState {...recent} retry={recent.reload}>
-          <DataTable
-            columns={campaignColumns}
-            rows={recent.data ?? []}
-            getRowKey={(row) => row.id}
-            linkTo={(row) => `/campaigns/${row.id}`}
+      {!sharedError && (
+        <>
+          <PageHeader
+            title="Recent campaigns"
+            actions={<Link to="/campaigns">View all campaigns</Link>}
           />
-        </ResourceState>
-      </section>
+          <ResourceState {...recent} retry={recent.reload}>
+            <DataTable
+              columns={campaignColumns}
+              rows={recent.data ?? []}
+              getRowKey={(row) => row.id}
+              linkTo={(row) => `/campaigns/${row.id}`}
+            />
+          </ResourceState>
+        </>
+      )}
     </>
   );
 }

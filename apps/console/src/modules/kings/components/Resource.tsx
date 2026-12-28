@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { ApiResponse, ListOptions } from "../api";
+import { recordsPerPage } from "./DataTable";
 
 export function useResource<T>(
   load: () => Promise<ApiResponse<T>>,
@@ -9,26 +10,25 @@ export function useResource<T>(
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{
     data?: T;
-    total: number;
+    total?: number;
     loading: boolean;
     error?: string;
-  }>({ total: 0, loading: true });
+  }>({ loading: true });
   useEffect(() => {
     let current = true;
-    setState({ total: 0, loading: true });
+    setState({ loading: true });
     load()
       .then((result) => {
         if (current)
           setState({
             data: result.data,
-            total: result.total ?? 0,
+            total: result.total,
             loading: false,
           });
       })
       .catch((error) => {
         if (current)
           setState({
-            total: 0,
             loading: false,
             error: error instanceof Error ? error.message : "Request failed.",
           });
@@ -52,53 +52,62 @@ export function ResourceState({
 }) {
   if (loading)
     return (
-      <div className="state-panel" role="status">
-        <span className="loading-dot" /> Loading records…
-      </div>
+      <p className="panel" role="status">Loading records…</p>
     );
   if (error)
     return (
-      <div className="state-panel error-panel" role="alert">
-        <strong>Unable to complete this request</strong>
-        <p>{error}</p>
-        <div className="flex gap-2">
-          <button className="admin-btn" onClick={retry}>
-            Try again
-          </button>
-          <a className="admin-btn" href="/cdn-cgi/access/logout">
-            Sign in again
-          </a>
+      <div className="notice section-heading" role="alert">
+        <span>{error}</span>
+        <div className="toolbar">
+          <button onClick={retry}>Try again</button>
+          <a href="/cdn-cgi/access/logout">Sign in again</a>
         </div>
       </div>
     );
   return <>{children}</>;
 }
 export function PageHeader({
-  eyebrow = "Administration",
   title,
   description,
   actions,
 }: {
-  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
 }) {
   return (
-    <header className="page-heading">
+    <header className="section-heading">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        <p className="page-description">{description}</p>
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
       </div>
-      {actions && <div className="page-actions">{actions}</div>}
+      {actions && <div className="toolbar">{actions}</div>}
     </header>
   );
 }
+const tones: Record<string, string> = {
+  active: "positive",
+  available: "positive",
+  alive: "positive",
+  win: "positive",
+  succeeded: "positive",
+  complete: "info",
+  used: "info",
+  "in campaign": "warning",
+  lobby: "warning",
+  planning: "warning",
+  rejected: "warning",
+  fallen: "danger",
+  loss: "danger",
+  princess_died: "danger",
+  too_late: "danger",
+  failed: "danger",
+};
 export function Badge({ value }: { value: string }) {
+  const label = value.replace(/_/g, " ");
   return (
-    <span className={`admin-badge badge-${value.replace(/[^a-z]/g, "")}`}>
-      {value.replace(/_/g, " ")}
+    <span className={`badge ${tones[value] ?? ""}`}>
+      {label.charAt(0).toUpperCase() + label.slice(1)}
     </span>
   );
 }
@@ -107,7 +116,7 @@ export function useListOptions() {
   const offset = Math.max(0, Number(params.get("offset")) || 0);
   const search = params.get("search") ?? "";
   const status = params.get("status") ?? "";
-  const options: ListOptions = { limit: 25, offset, search, status };
+  const options: ListOptions = { limit: recordsPerPage, offset, search, status };
   function update(key: string, value: string) {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -142,31 +151,30 @@ export function ListToolbar({
   const [draft, setDraft] = useState(search);
   useEffect(() => setDraft(search), [search]);
   return (
-    <div className="list-toolbar">
+    <div className="section-heading">
       <form
         onSubmit={(event) => {
           event.preventDefault();
           onSearch(draft.trim());
         }}
-        className="search-form"
+        className="toolbar search-form"
+        role="search"
       >
         <input
           aria-label="Search records"
-          className="admin-input"
           type="search"
           placeholder="Search by name or ID…"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button className="admin-btn" type="submit">
+        <button type="submit">
           Search
         </button>
       </form>
-      <div className="flex gap-2">
+      <div className="toolbar">
         {statuses && (
           <select
             aria-label="Filter by status"
-            className="admin-input"
             value={status}
             onChange={(event) => onStatus?.(event.target.value)}
           >
@@ -178,7 +186,7 @@ export function ListToolbar({
             ))}
           </select>
         )}
-        <button className="admin-btn" onClick={onRefresh}>
+        <button onClick={onRefresh}>
           Refresh
         </button>
       </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fetchUser, deleteUser } from "../api";
-import { Confirm } from "../components/Confirm";
+import { Confirm } from "../../Confirm";
 import { DataTable } from "../components/DataTable";
 import { PageHeader, ResourceState, useResource } from "../components/Resource";
 import { characterColumns } from "./Characters";
@@ -14,7 +14,7 @@ export function UserDetail() {
   const user = resource.data?.user;
   return (
     <>
-      <Link className="back-link" to="/users">
+      <Link to="/users">
         ← All players
       </Link>
       <ResourceState {...resource} retry={resource.reload}>
@@ -24,12 +24,12 @@ export function UserDetail() {
               title={user.display_name}
               description={`Account ${user.id}`}
               actions={
-                <button className="admin-btn" onClick={resource.reload}>
+                <button onClick={resource.reload}>
                   Refresh
                 </button>
               }
             />
-            <dl className="detail-grid">
+            <dl className="detail-grid panel">
               <div>
                 <dt>Sign-in method</dt>
                 <dd>{user.oauth_provider}</dd>
@@ -48,7 +48,7 @@ export function UserDetail() {
               </div>
             </dl>
             <div className="section-heading">
-              <h2>Characters</h2>
+              <h3>Characters</h3>
             </div>
             <DataTable
               columns={characterColumns.filter(
@@ -58,17 +58,16 @@ export function UserDetail() {
               getRowKey={(row) => row.id}
               linkTo={(row) => `/characters/${row.id}`}
             />
-            <section className="danger-zone">
+            <section className="section-heading danger-zone">
               <div>
-                <h2>Delete account</h2>
+                <h3>Delete account</h3>
                 <p>
-                  Permanently removes the account, characters, decks, and
-                  progression. Accounts with active slots must be resolved
-                  first.
+                  Permanently removes the account, characters, decks and progress.
+                  Resolve active slots first.
                 </p>
               </div>
               <button
-                className="admin-btn admin-btn-danger"
+                className="danger"
                 onClick={() => setConfirm(true)}
               >
                 Delete account

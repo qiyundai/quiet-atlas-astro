@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 interface ConfirmProps {
   open: boolean;
   title: string;
@@ -17,6 +17,7 @@ export function Confirm({
   onConfirm,
   onCancel,
 }: ConfirmProps) {
+  const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -45,25 +46,24 @@ export function Confirm({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby="confirm-title"
-      className="confirm-dialog"
+      aria-labelledby={id + "-title"}
+      aria-describedby={id + "-message"}
+      className="panel confirm-dialog"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onCancel();
       }}
     >
-      <p className="eyebrow">Confirm action</p>
-      <h2 id="confirm-title">{title}</h2>
-      <p>{message}</p>
+      <h2 id={id + "-title"}>{title}</h2>
+      <p id={id + "-message"}>{message}</p>
       {error && (
-        <div role="alert" className="inline-error">
+        <div role="alert" className="notice">
           {error}
         </div>
       )}
-      <div className="flex gap-3 justify-end mt-6">
+      <div className="toolbar">
         <button
           autoFocus
-          className="admin-btn"
           disabled={busy}
           onClick={onCancel}
         >
@@ -71,7 +71,7 @@ export function Confirm({
         </button>
         <button
           disabled={busy}
-          className={`admin-btn admin-btn-${variant}`}
+          className={variant}
           onClick={submit}
         >
           {busy ? "Working…" : confirmLabel}

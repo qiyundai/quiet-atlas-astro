@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
+export const recordsPerPage = 25;
 export interface Column<T> {
   key: string;
   label: string;
@@ -21,19 +22,19 @@ export function DataTable<T>({
   getRowKey,
   linkTo,
   total,
-  limit = 25,
+  limit = recordsPerPage,
   offset = 0,
   onPageChange,
 }: DataTableProps<T>) {
   return (
-    <div className="table-card">
+    <div className="panel records">
       <div
         className="table-scroll"
         tabIndex={0}
         role="region"
         aria-label="Records"
       >
-        <table className="admin-table">
+        <table>
           <thead>
             <tr>
               {columns.map((col) => (
@@ -47,10 +48,7 @@ export function DataTable<T>({
             {!rows.length && (
               <tr>
                 <td colSpan={columns.length}>
-                  <div className="empty-state">
-                    <strong>No records found</strong>
-                    <p>Try another search or filter.</p>
-                  </div>
+                  <p>No matching records.</p>
                 </td>
               </tr>
             )}
@@ -63,10 +61,7 @@ export function DataTable<T>({
                   return (
                     <td key={col.key}>
                       {i === 0 && linkTo ? (
-                        <Link className="record-link" to={linkTo(row)}>
-                          {content}
-                          <span aria-hidden="true"> ↗</span>
-                        </Link>
+                        <Link to={linkTo(row)}>{content}</Link>
                       ) : (
                         content
                       )}
@@ -79,22 +74,20 @@ export function DataTable<T>({
         </table>
       </div>
       {total !== undefined && onPageChange && (
-        <div className="table-footer">
+        <div className="section-heading">
           <span>
             {total === 0
               ? "0 records"
               : `${Math.min(offset + 1, total)}–${Math.min(offset + rows.length, total)} of ${total.toLocaleString()} records`}
           </span>
-          <div className="flex gap-2">
+          <div className="toolbar">
             <button
-              className="admin-btn"
               disabled={offset === 0}
               onClick={() => onPageChange(Math.max(0, offset - limit))}
             >
               Previous
             </button>
             <button
-              className="admin-btn"
               disabled={offset + limit >= total}
               onClick={() => onPageChange(offset + limit)}
             >

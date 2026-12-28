@@ -34,10 +34,7 @@ export function Campaigns() {
   const resource = useResource(() => fetchCampaigns(list.options), [list.key]);
   return (
     <>
-      <PageHeader
-        title="Campaigns"
-        description="Browse the campaign register and inspect each party’s journey."
-      />
+      <PageHeader title="Campaigns" />
       <ListToolbar
         search={list.options.search!}
         status={list.options.status}

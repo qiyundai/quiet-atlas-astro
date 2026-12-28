@@ -1,83 +1,92 @@
 # Quiet Atlas Console
 
-Owner-only shared operations workspace at `https://admin.quietatlas.io`. This is
-console v0.2.0: common identity and navigation, private game summaries, King's
-Search administration, Darts monitoring and audited admission controls, plus
-shared activity and account infrastructure views. Live analytics/cost reads use
-the approved account-restricted read credential stored only on private ops;
-rotate it before January 7, 2027. Email delivery and website
-analytics/deployments are not verified yet; missing sources say unavailable.
+The owner console runs at [admin.quietatlas.io](https://admin.quietatlas.io/).
+It has a dedicated Cloudflare Worker, static Astro routes, React tools, and a
+separate lockfile. The repository root builds the public Quiet Atlas site.
 
-The public Astro site at the repository root keeps its current build and Pages
-deployment. The console has a separate Astro static build and Cloudflare Worker.
-Its dependencies are pinned independently; the root Astro version is unchanged.
+## Run locally
 
-## Run and validate
-
-Use Node 24 (minimum 22.12). From the repository root:
+Use Node 24. Install both lockfiles because Vite resolves the root Astro config.
 
 ```sh
 npm ci
 cd apps/console
 npm ci
-npm run validate
 npm run dev
 ```
 
-Open `http://localhost:8810`. Local preview has a visible environment label and
-no production service bindings or website probes. The parent dependencies are
-required because Vite reads the parent site's Astro tsconfig during build.
+Open [localhost:8810](http://localhost:8810). Local preview uses loopback only.
+The local Worker has no production service bindings. Empty reports are expected.
+The browser tests provide synthetic data for populated, empty and failed states.
 
-`validate` generates binding/runtime types, checks Worker and client TypeScript,
-builds eight routes, runs signed-JWT and real workerd/static-asset tests, and
-bundles a Wrangler deployment without publishing. No Cloudflare token is needed
-for local validation. Production deployment requires existing Wrangler login.
-The generated `worker-configuration.d.ts` stays outside Git; regenerate it with
-`npm run types` before running the TypeScript check alone.
+## Find the right file
+
+| Task | Start here |
+| --- | --- |
+| Pages, sidebar, overview, optional game metrics and activity feeds | [shared/registry.ts](shared/registry.ts) |
+| Resource types and API contracts | [shared/contracts.ts](shared/contracts.ts) |
+| Add a game, app or site | [Workspace guide](WORKSPACES.md) |
+| Type, colors, spacing and sizes | [tokens.css](src/styles/tokens.css) |
+| Layout, controls, metrics, tables and alerts | [console.css](src/styles/console.css), [shell.css](src/styles/shell.css), [overview.css](src/styles/overview.css) |
+| Shared reports and confirmations | [Report.tsx](src/modules/Report.tsx), [Confirm.tsx](src/modules/Confirm.tsx) |
+| Page shell and navigation | [Console.astro](src/layouts/Console.astro) |
+| Authenticated API and asset routing | [worker/index.ts](worker/index.ts), [worker/auth.ts](worker/auth.ts) |
+
+## Data ownership
+
+| Workspace | Source | What it shows |
+| --- | --- | --- |
+| King’s Search | KINGS_API, KINGS_ADMIN, KINGS_STAGE | Reachability, players, characters, campaigns, slots, invitations and audit |
+| Darts vs Squirts | DARTS_SIGNALING, DARTS_OPS, DARTS_ALPHA | Admission, leases, quality, play counts and feedback |
+| Lacuna | LACUNA_OPS | Maintenance, accounts, sign-in requests, storage and reflection budget |
+| Quiet Atlas website | Fixed public URL and website reporting service | Availability, traffic, performance ratings and published build |
+| Nomadic Hearth | Planned | Reserved route with no probe |
+| Infrastructure | Private operations service | Sampled usage, relay traffic and cost estimates |
+| Activity | Registered game audit feeds | Latest 100 recorded actions and rejections per game |
+
+Overview reads bounded status checks and independent game snapshots on entry
+and on refresh. A reachable endpoint only establishes that the probe succeeded.
+Keep the source, window and units with each measurement. Preserve unknown values
+and distinguish snapshots, event totals and sampled estimates.
+
+The account analytics read credential belongs to private operations. Rotate it
+before January 7, 2027. Keep owner identifiers, access settings, tokens, player
+records and provisioned values out of Git, browser logs and public runbooks.
+
+## Verify before publishing
+
+From this directory, after installing both lockfiles, run the following commands.
+Install the Playwright Chromium runtime once on a new machine.
 
 ```sh
-npm run deploy
+npm run validate
+npm audit --audit-level=high
+npx playwright install chromium
+npm run test:browser
+npm --prefix ../.. run build
 ```
 
-Create/review the exact-owner Cloudflare Access application for
-`admin.quietatlas.io` **before** deploying the custom domain. Copy
-`deployment.example.json` to ignored `deployment.local.json` and fill the actual
-account ID, team hostname, app-specific AUD and exact owner email after reviewing
-the saved policy. Set `accessAppVerified` true only after that review. The deploy
-tool supplies the three owner settings as secrets during the initial publish,
-using a temporary private file that is removed afterward. Keep the local file
-and its values out of Git. Do not reuse the Darts or King's audience. Missing configuration fails
-closed. All assets and APIs pass through the Worker; `workers.dev` and preview
-URLs are disabled. Do not deploy `--env local` to a publicly accessible domain.
-The `predeploy` check rejects missing private settings or unsafe asset/origin
-settings. No real owner email or account identifiers are stored in public source.
+Validation regenerates Worker types, builds the static pages and hydration hashes,
+checks the design tokens and signed-owner routing in workerd, checks TypeScript
+and bundles a deployment dry run. Run it before the browser tests so they see
+the current build. Playwright launches a loopback Worker on port 8811. Screenshots
+stay in the ignored `.test-build` directory. The GitHub workflow validates the
+console and public build. Publishing is manual.
 
-## Data sources
+## Publish
 
-| Resource | Private connection | Administrative migration |
-| --- | --- | --- |
-| King's Search | `KINGS_ADMIN` / `KINGS_STAGE` → admin `ConsoleService` | Statistics, players, characters, campaigns, slots, invitations and audit; production/staging selector |
-| Darts vs Squirts | `DARTS_OPS` → private ops `ConsoleService` | Occupancy leases, admission budgets, quality filters, pause/resume and audit; missing analytics explicit |
-| Quiet Atlas | HEAD of fixed public `https://quietatlas.io/` | Traffic/deployment/performance pending |
-| Nomadic Hearth | Not connected | Reserved future workspace |
+Use the existing Wrangler login and the reviewed owner-only Access application.
+For a new setup, copy `deployment.example.json` to ignored `deployment.local.json`
+after checking the saved policy. Fill in the account, team hostname, distinct
+application audience and exact owner address. Mark `accessAppVerified` true only
+after that check. Run `npm run deploy` in this directory.
 
-Health checks have a three-second bound and 4 KiB JSON body limit. A responding
-game endpoint means **reachable**, not database/gameplay-ready or capacity-tested.
-One failed source does not fail the other cards. Overview loads bounded game
-snapshots on entry and manual refresh; there is no browser polling interval.
-This console does not bind game D1 databases or hold account analytics tokens.
-Mutations require verified owner identity, exact same-origin requests, bounded
-JSON, an explicit action allowlist and a durable retry key. King's commands and
-audit commit in one D1 batch; Darts pause state and audit commit in one DO
-transaction. Retries retain their key after uncertain network/server failures.
-Shared Activity shows the latest 100 records per game; the King's module also
-offers pagination. Availability checks are not administrative audit events.
+Record the previous Worker version before publishing. Confirm the active version,
+anonymous sign-in redirects for a page, asset and API, and owner-only navigation.
+Keep the previous deployment available for rollback. Never publish the local
+environment. All pages, assets and APIs go through Worker auth. Keep
+`run_worker_first` enabled and the workers.dev and preview URLs disabled.
 
-React islands use exact build-generated script/style CSP hashes. Build before
-checking types because `.generated/csp.json` is generated, never committed.
-Do not add unsafe-inline/eval to repair hydration. See the current
-[migration validation](../../docs/CONSOLE_MIGRATION_V2.md) for deployment and
-remaining acceptance gates.
-
-See [foundation architecture](../../docs/CONSOLE_FOUNDATION.md) and
-[continuation handoff](../../docs/CONSOLE_MIGRATION_HANDOFF.md).
+See [the migration handoff](../../docs/CONSOLE_MIGRATION_HANDOFF.md) and
+[website reporting](../../docs/CONSOLE_WEBSITE.md) for earlier deployment
+checkpoints and source limitations.

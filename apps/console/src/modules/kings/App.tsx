@@ -28,9 +28,9 @@ export function App() {
         <Route
           path="*"
           element={
-            <div className="state-panel">
-              <h1>Page not found</h1>
-              <Link className="admin-btn" to="/">
+            <div className="panel stack">
+              <h2>Page not found</h2>
+              <Link to="/">
                 Return to overview
               </Link>
             </div>

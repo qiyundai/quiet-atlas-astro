@@ -1,0 +1,19 @@
+---
+import Website from '../modules/Website';
+import Icon from '../components/Icon.astro';
+const { resource } = Astro.props;
+---
+<section class="panel stack" data-resource={resource.id}>
+  <div class="section-heading">
+    <div><h2>Public availability</h2><p id="checked-at" role="status">Checking availability…</p></div>
+    <div class="toolbar">
+      <span class="badge" data-status>Checking</span>
+      <button id="refresh" type="button" aria-label="Refresh availability"><Icon name="refresh" /><span>Refresh</span></button>
+    </div>
+  </div>
+  <div class="section-heading">
+    <p data-detail></p>
+    <a href={resource.publicUrl} target="_blank" rel="noopener noreferrer">Visit website ↗</a>
+  </div>
+</section>
+<Website client:load />

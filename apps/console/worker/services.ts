@@ -30,10 +30,9 @@ export async function probe(resource: Resource, env: Cloudflare.Env): Promise<Se
     resourceId: resource.id, availability: 'unknown', checkedAt, latencyMs: null,
     evidence: 'not-connected', detail: 'Service status has not been connected.', monitoring: 'pending'
   };
-  // Local development never calls production services or sites.
-  if (env.ENVIRONMENT === 'local' || resource.id === 'nomadic-hearth') return base;
+  if (env.ENVIRONMENT === 'local' || resource.migration === 'planned') return base;
   const binding = resource.id === 'lacuna' ? env.LACUNA_OPS : resource.id === 'kings-search' ? env.KINGS_API : resource.id === 'darts-vs-squirts' ? env.DARTS_SIGNALING : undefined;
-  if (resource.kind !== 'site' && !binding) return base;
+  if (resource.id !== 'quiet-atlas' && !binding) return base;
   const started = performance.now();
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

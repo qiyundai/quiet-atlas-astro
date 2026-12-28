@@ -1,14 +1,17 @@
 ---
 import '../styles/console.css';
+import Icon from '../components/Icon.astro';
 import { resources } from '../../shared/registry';
-const { title, eyebrow = 'Quiet Atlas', description } = Astro.props;
-const path = Astro.url.pathname;
-const nav = [
-  { name: 'Overview', path: '/' },
-  ...resources.filter(r => r.kind !== 'site').map(r => ({ name: r.name, path: r.path })),
-  { name: 'Quiet Atlas website', path: '/sites/quiet-atlas/' },
-  { name: 'Infrastructure', path: '/infrastructure/' },
-  { name: 'Activity', path: '/activity/' }
+interface Props { title: string; description?: string }
+const { title, description } = Astro.props;
+const groups = [
+  { label: 'Console', links: [
+    { name: 'Overview', id: 'overview', path: '/' },
+    { name: 'Infrastructure', id: 'infrastructure', path: '/infrastructure/' },
+    { name: 'Activity', id: 'activity', path: '/activity/' }
+  ] },
+  { label: 'Games', links: resources.filter(r => r.kind === 'game') },
+  { label: 'Apps & sites', links: resources.filter(r => r.kind !== 'game') }
 ];
 ---
 <!doctype html>
@@ -21,23 +24,50 @@ const nav = [
     <link rel="icon" type="image/png" href="/logo.png" />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <aside class="sidebar">
-      <a class="brand" href="/" aria-label="Quiet Atlas Console home"><img src="/logo.png" width="116" height="116" alt="Quiet Atlas" /><span>Console</span></a>
-      <p class="nav-label">Your ecosystem</p>
-      <nav aria-label="Console">{nav.map(item => <a href={item.path} aria-current={path === item.path ? 'page' : undefined}>{item.name}</a>)}</nav>
-      <div class="owner"><span class="owner-dot"></span>Owner workspace <a href="/cdn-cgi/access/logout">Sign out</a></div>
-    </aside>
-    <main id="main">
-      <header class="topbar"><span>Quiet Atlas / Console</span><span id="environment">Private workspace</span></header>
-      <div class="content">
-        <p class="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        <p class="lead">{description}</p>
-        <p class="notice" id="connection-error" role="alert" hidden></p>
-        <slot />
+    <a class="skip button" href="#main">Skip to content</a>
+    <aside class="sidebar" aria-label="Workspace">
+      <div class="rail-heading">
+        <a class="brand" href="/" aria-label="Quiet Atlas Console home">
+          <img src="/logo.png" alt="" />
+          <span>Quiet Atlas<small>Admin console</small></span>
+        </a>
+        <button id="menu" type="button" aria-expanded="false" aria-controls="navigation">
+          <Icon name="menu" /><Icon name="close" /> Menu
+        </button>
       </div>
-      <footer><span>One home for your games and their operations.</span><span>Console v0.3.0</span></footer>
+      <div id="navigation">
+        <nav aria-label="Console">
+          {groups.filter(group => group.links.length).map(group => (
+            <div class="nav-group">
+              <p>{group.label}</p>
+              {group.links.map(link => (
+                <a href={link.path} aria-current={Astro.url.pathname === link.path ? 'page' : undefined}>
+                  <Icon name={link.id} fallback={'kind' in link ? link.kind : undefined} />
+                  {link.name}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div class="owner">
+          <span><Icon name="lock" />Owner access</span>
+          <a href="/cdn-cgi/access/logout"><Icon name="logout" />Sign out</a>
+        </div>
+      </div>
+    </aside>
+    <main id="main" class="stack">
+      <header class="section-heading page-title">
+        <div>
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
+        <div class="toolbar">
+          <span id="environment" class="badge">Checking session</span>
+          <slot name="actions" />
+        </div>
+      </header>
+      <p id="connection-error" class="notice" role="alert" hidden></p>
+      <slot />
     </main>
     <script src="../scripts/console.ts"></script>
   </body>

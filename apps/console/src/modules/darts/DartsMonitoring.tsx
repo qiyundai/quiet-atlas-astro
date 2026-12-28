@@ -1,74 +1,11 @@
-import AlphaReport from "./AlphaReport";
 import { useEffect, useRef, useState } from "react";
-type Budgets = {
-  rooms: number;
-  credentials: number;
-  max_rooms: number;
-  max_credentials: number;
-  paused: boolean;
-  updated_at: number;
-};
-type Analytics = {
-  queried_at: number;
-  truncated: boolean;
-  sample_rows: number;
-  reliability: { attempts: number; failures: number; p95_ms: number | null };
-  outcomes: {
-    event: string;
-    build: string;
-    operation: string;
-    outcome: string;
-    count: number;
-  }[];
-  metrics: Record<
-    string,
-    {
-      weighted_samples: number;
-      p50: number | null;
-      p95: number | null;
-      p99: number | null;
-    }
-  >;
-  timeline: {
-    time: string;
-    count: number;
-    operation: string;
-    outcome: string;
-  }[];
-};
-interface Snapshot {
-  schemaVersion: 1;
-  resourceId: "darts-vs-squirts";
-  collectedAt: string;
-  environment: string;
-  options: {
-    hours: number;
-    environment: string;
-    build: string;
-    filters: Record<string, string>;
-  };
-  occupancy: {
-    rooms: number;
-    humans: number;
-    observedAt: string;
-    lastReportAt: string;
-    leaseSeconds: number;
-  } | null;
-  budgets: Budgets | null;
-  analytics: Analytics | null;
-  pollAt: string | null;
-  pollFresh: boolean;
-  collectionErrors?: string[];
-  cost: {
-    observed_estimate_usd: number;
-    projected_usd: number;
-    note: string;
-  } | null;
-  turn: { account_egress_gb: number; game_egress_gb: number | null } | null;
-  alerts: { key: string; severity: string; active: boolean }[];
-  notifications: { configured: boolean; deliveryFailed: boolean };
-  errors: string[];
-}
+import { readJson } from "../../lib/read";
+import { Confirm } from "../Confirm";
+import { Stat, Timestamp } from "../Report";
+import AlphaReport from "./AlphaReport";
+import { ConnectionReport, countFormatter, value, type Snapshot } from "./ConnectionReport";
+import "./darts.css";
+
 const choices: Record<string, string[]> = {
   platform: ["Windows", "Linux", "macOS", "Web", "Other"],
   map: ["house", "konbini", "lobby"],
@@ -76,586 +13,389 @@ const choices: Record<string, string[]> = {
   role: ["host", "guest"],
   route: ["direct", "relay", "mixed", "unknown"],
 };
-const collectionSources: Record<string, string> = {
-  production_budget_unavailable: "production admission counters",
-  staging_budget_unavailable: "staging admission counters",
-  health_unavailable: "signaling readiness",
-  analytics_unavailable: "admission analytics",
-  resources_unavailable: "account resource usage",
+
+const windows = { "1": "1 hour", "24": "24 hours", "168": "7 days", "2160": "90 days" };
+const defaultFilters = { environment: "production", hours: "24", build: "" };
+const maxBuildLength = 64;
+const commandTimeoutMs = 20_000;
+const api = "/api/games/darts-vs-squirts";
+type Filters = Record<string, string>;
+type AdmissionAction = "admission_pause" | "admission_resume";
+type Audit = {
+  requestId: string;
+  occurredAt: string;
+  action: string;
+  actorSubject: string;
+  outcome: string;
 };
-const value = (number: number | null | undefined) =>
-  number == null
-    ? "Unavailable"
-    : number.toLocaleString(undefined, { maximumFractionDigits: 2 });
-function Metric({
-  label,
-  number,
-  note,
-}: {
-  label: string;
-  number: number | null | undefined;
-  note: string;
-}) {
+
+function AdmissionActivity({ environment }: { environment: string }) {
+  const [rows, setRows] = useState<Audit[]>();
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const path = `${api}/audit?${new URLSearchParams({ environment })}` as const;
+    void readJson<{ data: Audit[] }>(path, controller.signal)
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw Error();
+        if (!controller.signal.aborted) setRows(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [environment]);
+
   return (
-    <section className="panel metric">
-      <h3>{label}</h3>
-      <strong>{value(number)}</strong>
-      <p>{note}</p>
+    <section className="panel stack">
+      <h3>Admission activity</h3>
+      <p>Latest 100 backend audit events for {environment}.</p>
+      {error ? (
+        <p className="notice" role="alert">
+          Activity is unavailable. Refresh monitoring to retry.
+        </p>
+      ) : !rows ? (
+        <p role="status">Loading activity…</p>
+      ) : !rows.length ? (
+        <p>No recorded console changes.</p>
+      ) : (
+        <div className="table-scroll" role="region" tabIndex={0} aria-label="Admission events">
+          <table aria-label="Admission activity">
+            <thead>
+              <tr>
+                {["Time", "Action", "Outcome", "Actor subject", "Request"].map((label) => (
+                  <th scope="col" key={label}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((event) => (
+                <tr key={event.requestId}>
+                  <td>
+                    <Timestamp value={event.occurredAt} />
+                  </td>
+                  <td>{event.action}</td>
+                  <td>{event.outcome}</td>
+                  <td>{event.actorSubject}</td>
+                  <td>{event.requestId}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
+
+function Budget({ label, used, limit }: { label: string; used: number; limit: number }) {
+  return (
+    <div className="admission-limit">
+      <div>
+        <span>{label}</span>
+        <strong>
+          {value(used)} / {value(limit)}
+        </strong>
+      </div>
+      {used != null && limit > 0 && (
+        <meter
+          aria-label={label}
+          aria-valuetext={`${value(used)} of ${value(limit)}`}
+          value={Math.min(used, limit)}
+          max={limit}
+        />
+      )}
+    </div>
+  );
+}
+
+function RoomStatus({
+  data,
+  onRequest,
+}: {
+  data: Snapshot;
+  onRequest: (action: AdmissionAction) => void;
+}) {
+  const { occupancy, budgets } = data;
+  return (
+    <section className="panel stack">
+      <div className="section-heading">
+        <h3>Rooms and admission</h3>
+        {budgets && (
+          <div className="toolbar">
+            <span className={budgets.paused ? "badge warning" : "badge positive"}>
+              {budgets.paused ? "New rooms paused" : "New rooms open"}
+            </span>
+            <button
+              onClick={() => onRequest(budgets.paused ? "admission_resume" : "admission_pause")}
+            >
+              {budgets.paused ? "Resume new rooms" : "Pause new rooms"}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="metrics">
+        <Stat
+          format={countFormatter}
+          label="Observed rooms"
+          value={occupancy?.rooms}
+          note={occupancy ? `${occupancy.leaseSeconds}-second signaling leases` : undefined}
+        />
+        <Stat
+          format={countFormatter}
+          label="Observed members"
+          value={occupancy?.humans}
+          note="Estimated occupancy excluding bots"
+        />
+      </div>
+      {occupancy && (
+        <p>
+          {occupancy.observedAt && (
+            <>
+              Observed <Timestamp value={occupancy.observedAt} />.{" "}
+            </>
+          )}
+          {occupancy.lastReportAt && (
+            <>
+              Last report <Timestamp value={occupancy.lastReportAt} />.
+            </>
+          )}
+        </p>
+      )}
+      {budgets ? (
+        <>
+          <div className="admission-limits">
+            <Budget
+              label="Room attempts this UTC hour"
+              used={budgets.rooms}
+              limit={budgets.max_rooms}
+            />
+            <Budget
+              label="Credential attempts today (UTC)"
+              used={budgets.credentials}
+              limit={budgets.max_credentials}
+            />
+          </div>
+          <p>
+            Attempts include failures and rejoins. They measure neither concurrent capacity nor
+            unique players.
+          </p>
+        </>
+      ) : (
+        <p>Admission counters are unavailable.</p>
+      )}
+    </section>
+  );
+}
+
 export default function DartsMonitoring() {
-  const [options, setOptions] = useState<Record<string, string>>({
-    hours: "24",
-    environment: "production",
-    build: "",
-  });
-  const [data, setData] = useState<Snapshot | null>(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(false);
-  const [pending, setPending] = useState<string | null>(null),
-    [busy, setBusy] = useState(false),
-    [actionError, setActionError] = useState("");
-  const [audit, setAudit] = useState<
-      {
-        requestId: string;
-        occurredAt: string;
-        action: string;
-        actorSubject: string;
-        outcome: string;
-      }[]
-    >([]),
-    [auditError, setAuditError] = useState("");
+  const [options, setOptions] = useState<Filters>(defaultFilters);
+  const [data, setData] = useState<Snapshot | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState<AdmissionAction | null>(null);
   const retries = useRef(new Map<string, string>());
-  const historyController = useRef<AbortController | null>(null);
-  async function history(environment: string) {
-    historyController.current?.abort();
-    const controller = new AbortController();
-    historyController.current = controller;
-    setAudit([]);
-    setAuditError("");
-    try {
-      const response = await fetch(
-        "/api/games/darts-vs-squirts/audit?" +
-          new URLSearchParams({ environment }),
-        { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) },
-      );
-      if (
-        !response.ok ||
-        !response.headers.get("content-type")?.includes("application/json")
-      )
-        throw Error();
-      const body: { data: typeof audit } = await response.json();
-      if (!controller.signal.aborted) setAudit(body.data ?? []);
-    } catch {
-      if (!controller.signal.aborted) setAuditError(
-        "Activity is unavailable. Retry monitoring to check again.",
-      );
-    }
-  }
-  async function act() {
-    if (!pending || busy) return;
-    const scope = options.environment + ":" + pending;
-    if (!retries.current.has(scope))
-      retries.current.set(scope, crypto.randomUUID());
-    setBusy(true);
-    setActionError("");
-    try {
-      const response = await fetch(
-        "/api/games/darts-vs-squirts/admission?" +
-          new URLSearchParams({ environment: options.environment }),
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": retries.current.get(scope)!,
-          },
-          body: JSON.stringify({ action: pending }),
-          signal: AbortSignal.timeout(20000),
-        },
-      );
-      if (!response.headers.get("content-type")?.includes("application/json"))
-        throw Error(
-          "Your owner session may have expired. Sign in again, then retry.",
-        );
-      const result: { ok: boolean; requestId?: string } = await response.json();
-      if (!response.ok || result.ok !== true) {
-        if (response.status >= 400 && response.status < 500)
-          retries.current.delete(scope);
-        throw Error(
-          `Change could not be confirmed. ${result.requestId ? "Request " + result.requestId : ""} Retry uses the same command key.`,
-        );
-      }
-      retries.current.delete(scope);
-      setPending(null);
-      await refresh();
-    } catch (failure) {
-      setActionError(
-        failure instanceof Error
-          ? failure.message
-          : "Change could not be confirmed. Retry uses the same command key.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function refresh(query = options, signal?: AbortSignal) {
+
+  async function refresh(query: Filters, signal?: AbortSignal) {
     setLoading(true);
     setError("");
     setData(null);
     try {
-      const response = await fetch(
-        "/api/games/darts-vs-squirts/monitoring?" +
-          new URLSearchParams(
-            Object.entries(query).filter(([, value]) => value),
-          ),
-        {
-          cache: "no-store",
-          signal: signal
-            ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
-            : AbortSignal.timeout(15000),
-        },
-      );
+      const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value));
+      const snapshot = await readJson<Snapshot>(`${api}/monitoring?${params}`, signal);
       if (
-        !response.ok ||
-        !response.headers.get("content-type")?.includes("application/json")
+        snapshot?.schemaVersion !== 1 ||
+        snapshot.resourceId !== "darts-vs-squirts" ||
+        snapshot.environment !== query.environment
       )
-        throw Error(
-          response.status === 401 ||
-            response.status === 403 ||
-            response.redirected
-            ? "Your owner session expired. Sign in again."
-            : "Monitoring could not be loaded. Retry shortly.",
-        );
-      const snapshot: Snapshot = await response.json();
-      if (
-        snapshot.schemaVersion !== 1 ||
-        snapshot.resourceId !== "darts-vs-squirts"
-      )
-        throw Error("The monitoring response is unsupported.");
-      if (!signal?.aborted) {
-        setData(snapshot);
-        void history(query.environment);
-      }
+        throw Error("The monitoring response does not match the selected environment.");
+      if (!signal?.aborted) setData(snapshot);
     } catch (failure) {
       if (!signal?.aborted)
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Monitoring unavailable.",
-        );
+        setError(failure instanceof Error ? failure.message : "Refresh monitoring to retry.");
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
   }
+
   useEffect(() => {
     const controller = new AbortController();
-    void refresh(options, controller.signal);
-    return () => {
-      controller.abort();
-      historyController.current?.abort();
-    };
+    void refresh(defaultFilters, controller.signal);
+    return () => controller.abort();
   }, []);
-  const change = (key: string, newValue: string) => {
-    historyController.current?.abort();
+
+  function change(key: string, newValue: string) {
     setOptions((previous) => ({ ...previous, [key]: newValue }));
     setData(null);
     setPending(null);
-    setAudit([]);
-    setAuditError("");
-  };
-  const analytics = data?.analytics;
-  const timeline = new Map<string, number>();
-  for (const point of analytics?.timeline ?? [])
-    timeline.set(
-      point.time,
-      (timeline.get(point.time) ?? 0) + Number(point.count),
-    );
-  const buckets = [...timeline.entries()].sort(([a], [b]) =>
-    a.localeCompare(b),
-  );
-  const peak = Math.max(1, ...buckets.map(([, count]) => count));
+    setError("");
+  }
+
+  async function act() {
+    if (!pending || !data || data.environment !== options.environment) return;
+    const environment = data.environment;
+    const scope = environment + ":" + pending;
+    const key = retries.current.get(scope) ?? crypto.randomUUID();
+    retries.current.set(scope, key);
+    let response: Response;
+    let result: { ok: boolean; requestId?: string };
+    try {
+      response = await fetch(`${api}/admission?${new URLSearchParams({ environment })}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+        body: JSON.stringify({ action: pending }),
+        signal: AbortSignal.timeout(commandTimeoutMs),
+      });
+      if (!response.headers.get("content-type")?.includes("application/json")) throw Error();
+      result = await response.json();
+    } catch {
+      throw Error(
+        "Could not confirm the change. Check your session and retry with the same command key.",
+      );
+    }
+    if (!response.ok || result?.ok !== true) {
+      const rejected = response.status >= 400 && response.status < 500;
+      if (rejected) retries.current.delete(scope);
+      const message = rejected
+        ? "The command was rejected."
+        : "Could not confirm the change. Retrying uses the same command key.";
+      throw Error(result?.requestId ? `${message} Request ${result.requestId}` : message);
+    }
+    retries.current.delete(scope);
+    setPending(null);
+    await refresh(options);
+  }
+
+  const activeFilters = Object.keys(choices).filter((key) => options[key]);
+  const actionTitle = pending === "admission_pause" ? "Pause new rooms" : "Resume new rooms";
   return (
-    <div className="darts-monitoring">
+    <div className="darts-monitoring stack">
       <AlphaReport />
-      <h2>Legacy connection monitoring</h2>
-      <form
-        className="panel monitor-filters"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void refresh();
-        }}
-      >
-        <fieldset
-          disabled={loading || busy || !!pending}
-          className="monitor-filters"
-        >
-          <label>
-            Window
-            <select
-              value={options.hours}
-              onChange={(event) => change("hours", event.target.value)}
-            >
-              {[
-                [1, "1 hour"],
-                [24, "24 hours"],
-                [168, "7 days"],
-                [2160, "90 days"],
-              ].map(([hours, label]) => (
-                <option key={hours} value={hours}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Environment
-            <select
-              value={options.environment}
-              onChange={(event) => change("environment", event.target.value)}
-            >
-              <option value="production">Production</option>
-              <option value="staging">Staging</option>
-            </select>
-          </label>
-          <label>
-            Build
-            <input
-              value={options.build}
-              maxLength={64}
-              placeholder="All builds"
-              onChange={(event) => change("build", event.target.value)}
-            />
-          </label>
-          {Object.entries(choices).map(([key, values]) => (
-            <label key={key}>
-              {key}
-              <select
-                value={options[key] ?? ""}
-                onChange={(event) => change(key, event.target.value)}
-              >
-                <option value="">All</option>
-                {values.map((choice) => (
-                  <option key={choice}>{choice}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <button disabled={loading}>
-            {loading ? "Loading…" : "Refresh monitoring"}
-          </button>
-        </fieldset>
-      </form>
-      <p role="status">
-        {data
-          ? `${data.environment} · checked ${new Date(data.collectedAt).toLocaleString()} · analytics window ${data.options.hours} hours`
-          : loading
-            ? "Loading current monitoring…"
-            : "Refresh to load the selected window."}
-      </p>
-      {error && (
-        <p className="notice" role="alert">
-          {error} <a href="/cdn-cgi/access/logout">Sign in again</a>
-        </p>
-      )}
-      {data && (
-        <>
-          <div className="resource-grid">
-            <Metric
-              label="Observed rooms"
-              number={data.occupancy?.rooms}
-              note="Connected signaling rooms; 150-second leases."
-            />
-            <Metric
-              label="Observed members"
-              number={data.occupancy?.humans}
-              note="Recently connected members, excluding bots; an occupancy estimate."
-            />
+      <section className="stack" aria-labelledby="monitoring-heading">
+        <div className="section-heading">
+          <div>
+            <h2 id="monitoring-heading">Connection monitoring</h2>
+            <p role="status">
+              {loading ? (
+                "Loading monitoring…"
+              ) : data ? (
+                <>
+                  Legacy signaling · {data.environment} · Checked{" "}
+                  <Timestamp value={data.collectedAt} />
+                </>
+              ) : error ? (
+                "Monitoring unavailable"
+              ) : (
+                "Apply filters to load these results."
+              )}
+            </p>
           </div>
-          <section className="panel">
-            <h2>Admission budgets</h2>
-            {data.budgets ? (
-              <>
-                <p>
-                  {value(data.budgets.rooms)} / {value(data.budgets.max_rooms)}{" "}
-                  room attempts this UTC hour ·{" "}
-                  {value(data.budgets.credentials)} /{" "}
-                  {value(data.budgets.max_credentials)} credential attempts this
-                  UTC day.
-                </p>
-                <span className="badge">
-                  {data.budgets.paused ? "New rooms paused" : "New rooms open"}
-                </span>{" "}
-                <button
-                  disabled={loading || busy || !!pending}
-                  onClick={() => {
-                    setPending(
-                      data.budgets!.paused
-                        ? "admission_resume"
-                        : "admission_pause",
-                    );
-                    setActionError("");
-                  }}
+        </div>
+        <form
+          className="panel stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!loading && !pending) void refresh(options);
+          }}
+        >
+          <fieldset
+            disabled={loading || !!pending}
+            className="monitor-filters"
+            aria-label="Monitoring filters"
+          >
+            <div className="toolbar">
+              <label>
+                Environment
+                <select
+                  value={options.environment}
+                  onChange={(event) => change("environment", event.target.value)}
                 >
-                  {data.budgets.paused ? "Resume new rooms" : "Pause new rooms"}
-                </button>
-              </>
-            ) : (
-              <p>Admission counters are unavailable.</p>
-            )}
-            <p>
-              Attempts include failures and rejoins. These limits do not measure
-              concurrent capacity or unique daily players.
-            </p>
-            {pending && (
-              <section role="alertdialog" aria-label="Confirm admission change">
-                <h3>
-                  {pending === "admission_pause" ? "Pause" : "Resume"} new rooms
-                  in {options.environment}?
-                </h3>
-                <p>
-                  Existing rooms keep their connections and credential refresh.
-                  Admission counters and limits stay unchanged. This action is
-                  recorded by the game backend.
-                </p>
-                {actionError && <p role="alert">{actionError}</p>}
-                <button disabled={busy} onClick={() => void act()}>
-                  {busy ? "Applying…" : "Confirm change"}
-                </button>{" "}
-                <button disabled={busy} onClick={() => setPending(null)}>
-                  Cancel
-                </button>
-              </section>
-            )}
-          </section>
-          <section className="panel">
-            <h2>Connection reliability</h2>
-            {analytics ? (
-              <>
-                <p>
-                  {value(analytics.reliability.attempts)} weighted valid
-                  admission attempts · {value(analytics.reliability.failures)}{" "}
-                  backend failures · successful provisioning p95{" "}
-                  {value(analytics.reliability.p95_ms)} ms.
-                </p>
-                <svg
-                  className="timeline"
-                  role="img"
-                  aria-label="Weighted admission attempts by UTC bucket"
-                  viewBox="0 0 1000 180"
+                  <option value="production">Production</option>
+                  <option value="staging">Staging</option>
+                </select>
+              </label>
+              <label>
+                Window
+                <select
+                  value={options.hours}
+                  onChange={(event) => change("hours", event.target.value)}
                 >
-                  {buckets.map(([time, count], index) => (
-                    <rect
-                      key={time}
-                      x={20 + (index * 960) / buckets.length}
-                      y={160 - (count / peak) * 140}
-                      width={Math.max(1, 960 / buckets.length - 3)}
-                      height={(count / peak) * 140}
-                      fill="#2b6cb0"
-                    >
-                      <title>
-                        {time} UTC · {value(count)} attempts
-                      </title>
-                    </rect>
+                  {Object.entries(windows).map(([hours, label]) => (
+                    <option key={hours} value={hours}>
+                      {label}
+                    </option>
                   ))}
-                </svg>
-                <p>
-                  {buckets.length
-                    ? `${buckets[0][0]} → ${buckets.at(-1)![0]} UTC`
-                    : "No admissions in this window."}
-                </p>
-                <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Event",
-                          "Build",
-                          "Operation",
-                          "Outcome",
-                          "Weighted count",
-                        ].map((heading) => (
-                          <th key={heading}>{heading}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {analytics.outcomes.map((row, index) => (
-                        <tr key={index}>
-                          <td>{row.event}</td>
-                          <td>{row.build}</td>
-                          <td>{row.operation}</td>
-                          <td>{row.outcome}</td>
-                          <td>{value(row.count)}</td>
-                        </tr>
+                </select>
+              </label>
+              <label>
+                Build
+                <input
+                  value={options.build}
+                  maxLength={maxBuildLength}
+                  pattern="[a-zA-Z0-9_.+\-]+"
+                  title="Letters, numbers, periods, plus signs, hyphens and underscores"
+                  placeholder="All builds"
+                  onChange={(event) => change("build", event.target.value)}
+                />
+              </label>
+              <button type="submit" className="primary">
+                {loading ? "Loading…" : !data && !error ? "Apply filters" : "Refresh monitoring"}
+              </button>
+            </div>
+            <details>
+              <summary>
+                Gameplay filters{activeFilters.length > 0 && ` (${activeFilters.length})`}
+              </summary>
+              <div className="toolbar">
+                {Object.entries(choices).map(([key, values]) => (
+                  <label key={key}>
+                    {key}
+                    <select
+                      value={options[key] ?? ""}
+                      onChange={(event) => change(key, event.target.value)}
+                    >
+                      <option value="">All</option>
+                      {values.map((choice) => (
+                        <option key={choice} value={choice}>
+                          {choice.replaceAll("_", " ")}
+                        </option>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : (
-              <p>
-                Analytics{" "}
-                {data.errors.includes("analytics_not_configured")
-                  ? "is not configured yet"
-                  : "is unavailable"}
-                . Admission counters and occupancy use separate sources.
-              </p>
-            )}
-          </section>
-          <section className="panel">
-            <h2>Gameplay quality</h2>
-            <p>
-              Voluntary anonymous client reports preserve opt-out. WebRTC RTT
-              differs from input confirmation. Client filters apply to quality
-              samples; server admission totals retain all matching server
-              sessions.
-            </p>
-            {analytics ? (
-              <>
-                <p>
-                  {value(analytics.sample_rows)} matching rows ·{" "}
-                  {analytics.truncated
-                    ? "Percentile rows were truncated"
-                    : "Latest 10,000 matching rows at most"}{" "}
-                  · queried {new Date(analytics.queried_at).toLocaleString()}.
-                </p>
-                <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Metric / role / platform / map / mode / route",
-                          "Weighted samples",
-                          "p50",
-                          "p95",
-                          "p99",
-                        ].map((heading) => (
-                          <th key={heading}>{heading}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {Object.entries(analytics.metrics).map(
-                        ([key, metric]) => (
-                          <tr key={key}>
-                            <td>{key}</td>
-                            <td>{value(metric.weighted_samples)}</td>
-                            <td>{value(metric.p50)}</td>
-                            <td>{value(metric.p95)}</td>
-                            <td>{value(metric.p99)}</td>
-                          </tr>
-                        ),
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {!Object.keys(analytics.metrics).length && (
-                  <p>
-                    No client samples match this window and these filters. This
-                    is not a census of players.
-                  </p>
-                )}
-              </>
-            ) : (
-              <p>
-                Quality samples are unavailable until analytics is connected.
-              </p>
-            )}
-          </section>
-          <section className="panel">
-            <h2>Resources, budget and alerts</h2>
-            {data.cost ? (
-              <>
-                <p>
-                  Observed estimate US${value(data.cost.observed_estimate_usd)}{" "}
-                  · projected month-end US${value(data.cost.projected_usd)}.
-                </p>
-                <p>{data.cost.note}</p>
-              </>
-            ) : (
-              <p>
-                Account usage and cost estimates are not connected yet. The
-                US$25 monthly target remains a soft budget.
-              </p>
-            )}
-            <p>
-              TURN account egress: {value(data.turn?.account_egress_gb)} GB ·
-              game egress: {value(data.turn?.game_egress_gb)} GB.
-            </p>
-            <p>
-              {data.pollAt
-                ? `Last collection ${new Date(data.pollAt).toLocaleString()}${data.pollFresh ? "" : " · stale"}`
-                : "Scheduled collection has not completed."}
-            </p>
-            {!!data.collectionErrors?.length && (
-              <p role="alert">
-                Collection could not read: {data.collectionErrors.map((error) => collectionSources[error] ?? "a monitoring source").join(", ")}.
-              </p>
-            )}
-            <p>
-              {data.notifications.configured
-                ? data.notifications.deliveryFailed
-                  ? "Notification delivery failed."
-                  : "Notification binding configured; inbox delivery still requires verification."
-                : "Email notifications are not configured."}
-            </p>
-            {data.alerts
-              .filter((alert) => alert.active)
-              .map((alert) => (
-                <p key={alert.key}>
-                  {alert.severity}: {alert.key}
-                </p>
-              ))}
-            <a
-              className="button"
-              href="https://dash.cloudflare.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open Cloudflare metrics and logs ↗
-            </a>
-          </section>
-          <section className="panel">
-            <h2>Admission activity</h2>
-            <p>Latest 100 backend audit events for {options.environment}.</p>
-            {auditError ? (
-              <p role="alert">{auditError}</p>
-            ) : !audit.length ? (
-              <p>No recorded console changes.</p>
-            ) : (
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Time",
-                        "Action",
-                        "Outcome",
-                        "Actor subject",
-                        "Request",
-                      ].map((label) => (
-                        <th key={label}>{label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {audit.map((event) => (
-                      <tr key={event.requestId}>
-                        <td>{new Date(event.occurredAt).toLocaleString()}</td>
-                        <td>{event.action}</td>
-                        <td>{event.outcome}</td>
-                        <td>{event.actorSubject}</td>
-                        <td>{event.requestId}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </select>
+                  </label>
+                ))}
               </div>
-            )}
-          </section>
-        </>
-      )}
+              <p>
+                These filters apply to client reports only. Admission totals include all matching
+                server sessions.
+              </p>
+            </details>
+          </fieldset>
+        </form>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        {data && (
+          <>
+            <RoomStatus data={data} onRequest={setPending} />
+            <ConnectionReport data={data} />
+            <AdmissionActivity environment={data.environment} />
+            <Confirm
+              open={!!pending}
+              title={`${actionTitle} in ${data.environment}?`}
+              message="Existing rooms keep their connections and credential refreshes. Counters and limits stay unchanged. The game records this change."
+              variant={pending === "admission_pause" ? "danger" : "primary"}
+              confirmLabel={actionTitle}
+              onCancel={() => setPending(null)}
+              onConfirm={act}
+            />
+          </>
+        )}
+      </section>
     </div>
   );
 }

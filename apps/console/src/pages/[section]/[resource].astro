@@ -1,0 +1,27 @@
+---
+import Console from '../../layouts/Console.astro';
+import { resources } from '../../../shared/registry';
+import type { Resource } from '../../../shared/contracts';
+import type { AstroInstance } from 'astro';
+
+export function getStaticPaths() {
+  return resources.map(resource => ({
+    params: { section: resource.kind + 's', resource: resource.id },
+    props: { resource }
+  }));
+}
+interface Props { resource: Resource }
+const { resource } = Astro.props;
+const workspaces = import.meta.glob<AstroInstance>('../../workspaces/*.astro', { eager: true });
+const Workspace = workspaces[`../../workspaces/${resource.id}.astro`]?.default;
+if (!Workspace && resource.migration === 'linked') throw Error(`Missing workspace for ${resource.id}`);
+---
+<Console title={resource.kind === 'site' ? resource.name + ' website' : resource.name}>
+  {resource.migration === 'linked' ? <Workspace resource={resource} /> : (
+    <section class="panel stack">
+      <h2>Workspace planned</h2>
+      <p>{resource.description}</p>
+      <a href="/">Back to overview</a>
+    </section>
+  )}
+</Console>

@@ -1,198 +1,183 @@
-import { useEffect, useState } from "react";
+import { resources } from '../../shared/registry';
+import { formatValue, Report, share, Stat, Timestamp } from './Report';
+import './reports.css';
+
+interface WorkerUsage {
+  resourceId: string;
+  service: string;
+  requests: number | null;
+  errors: number | null;
+  cpuTimeUs: number | null;
+  cpuP95Us: number | null;
+  cpuP99Us: number | null;
+}
+
 interface Usage {
   schemaVersion: 1;
   available: boolean;
-  collectedAt: string;
-  scope: string;
+  collectedAt: string | null;
   monthStart: string | null;
-  monthlyBudgetUsd: number;
+  monthlyBudgetUsd: number | null;
   error: string | null;
-  workers:
-    | {
-        resourceId: string;
-        service: string;
-        requests: number;
-        cpuTimeUs: number;
-        errors: number;
-        cpuP95Us: number;
-        cpuP99Us: number;
-      }[]
-    | null;
+  workers: WorkerUsage[] | null;
   durableObjects: {
-    requests: number;
-    errors: number;
-    durationGbSeconds: number;
-    rowsRead: number;
-    rowsWritten: number;
+    requests: number | null;
+    errors: number | null;
+    durationGbSeconds: number | null;
+    rowsRead: number | null;
+    rowsWritten: number | null;
   } | null;
-  turn: { account_egress_gb: number; game_egress_gb: number | null } | null;
+  turn: { account_egress_gb: number | null; game_egress_gb: number | null } | null;
   cost: {
-    observed_estimate_usd: number;
-    projected_usd: number;
+    observed_estimate_usd: number | null;
+    projected_usd: number | null;
     note: string;
   } | null;
 }
-const n = (value: number | null | undefined) =>
-  value == null
-    ? "Unavailable"
-    : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-export default function Infrastructure() {
-  const [data, setData] = useState<Usage | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function refresh() {
-    setBusy(true);
-    setData(null);
-    setError("");
-    try {
-      const response = await fetch("/api/infrastructure", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      });
-      if (
-        !response.ok ||
-        !response.headers.get("content-type")?.includes("application/json")
-      )
-        throw Error(
-          "Infrastructure data could not be loaded. Check your owner session and retry.",
-        );
-      const result: Usage = await response.json();
-      if (result.schemaVersion !== 1)
-        throw Error("Unsupported infrastructure response.");
-      setData(result);
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Infrastructure unavailable.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  useEffect(() => {
-    void refresh();
-  }, []);
+
+const microsecondsPerMillisecond = 1_000;
+const usd = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
+const quantity = new Intl.NumberFormat();
+const utcDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+const resourceNames = new Map<string, string>(resources.map(resource => [resource.id, resource.name]));
+
+function milliseconds(value: number | null) {
+  return formatValue(value == null ? null : value / microsecondsPerMillisecond, quantity);
+}
+
+function Budget({ data }: { data: Usage }) {
+  const cost = data.available ? data.cost : null;
+  const observed = cost?.observed_estimate_usd;
+  const budget = data.monthlyBudgetUsd;
   return (
-    <>
+    <section className="panel stack">
       <div className="section-heading">
-        <p>
-          {data
-            ? `Account usage · checked ${new Date(data.collectedAt).toLocaleString()}`
-            : busy
-              ? "Collecting account usage…"
-              : "Infrastructure has not been checked."}
-        </p>
-        <button disabled={busy} onClick={() => void refresh()}>
-          {busy ? "Loading…" : "Refresh usage"}
-        </button>
+        <h3>Monthly budget</h3>
+        <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare billing ↗</a>
       </div>
-      {error && (
-        <p role="alert" className="notice">
-          {error}
-        </p>
+      <div className="metrics">
+        <Stat label="Estimated spend" value={observed} format={usd} />
+        <Stat label="Projected month-end" value={cost?.projected_usd} format={usd} />
+        <Stat label="Soft budget" value={budget} format={usd} />
+      </div>
+      {observed != null && budget != null && budget > 0 && (
+        <div className="budget-bar" data-over={observed > budget}>
+          <meter min={0} max={budget} value={Math.min(observed, budget)} aria-hidden="true" />
+          <strong>{share.format(observed / budget)} used</strong>
+        </div>
       )}
-      {data && (
+      {cost?.note && <p>{cost.note}</p>}
+      {!data.available && (
+        <p>{data.error === 'analytics_not_configured'
+          ? 'Cloudflare account analytics needs a read credential.'
+          : 'Cloudflare account usage is unavailable.'}</p>
+      )}
+    </section>
+  );
+}
+
+function WorkerTable({ workers }: { workers: WorkerUsage[] }) {
+  const rows = [...workers].sort((a, b) => {
+    if (a.requests == null) return b.requests == null ? 0 : 1;
+    return b.requests == null ? -1 : b.requests - a.requests;
+  });
+  const peak = rows[0].requests;
+  return (
+    <div className="table-scroll" role="region" aria-label="Worker comparison" tabIndex={0}>
+      <table className="worker-table" aria-label="Worker requests, errors and CPU time">
+        <thead>
+          <tr>
+            <th scope="col">Service</th>
+            <th scope="col">Requests</th>
+            <th scope="col">Errors</th>
+            <th scope="col">CPU total (ms)</th>
+            <th scope="col">CPU p95 (ms)</th>
+            <th scope="col">CPU p99 (ms)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(row => (
+            <tr key={row.service}>
+              <th scope="row">
+                {resourceNames.get(row.resourceId) ?? row.resourceId}
+                <small>{row.service}</small>
+              </th>
+              <td>
+                {formatValue(row.requests, quantity)}
+                {row.requests != null && peak != null && peak > 0 && (
+                  <meter min={0} max={peak} value={row.requests} aria-hidden="true" />
+                )}
+              </td>
+              <td>{formatValue(row.errors, quantity)}</td>
+              <td>{milliseconds(row.cpuTimeUs)}</td>
+              <td>{milliseconds(row.cpuP95Us)}</td>
+              <td>{milliseconds(row.cpuP99Us)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AccountTotals({ data }: { data: Usage }) {
+  const { durableObjects, turn } = data;
+  return (
+    <div className="account-totals">
+      <section className="panel stack">
+        <h3>Durable Objects</h3>
+        <p>Across all services in this account</p>
+        {durableObjects ? (
+          <dl>
+            <dt>Invocations</dt><dd>{formatValue(durableObjects.requests, quantity)}</dd>
+            <dt>Errors</dt><dd>{formatValue(durableObjects.errors, quantity)}</dd>
+            <dt>Duration (GB-seconds)</dt><dd>{formatValue(durableObjects.durationGbSeconds, quantity)}</dd>
+            <dt>Rows read</dt><dd>{formatValue(durableObjects.rowsRead, quantity)}</dd>
+            <dt>Rows written</dt><dd>{formatValue(durableObjects.rowsWritten, quantity)}</dd>
+          </dl>
+        ) : <p>Durable Object usage unavailable.</p>}
+      </section>
+      <section className="panel stack">
+        <h3>TURN relay traffic</h3>
+        <p>Outbound data in gigabytes</p>
+        {turn ? (
+          <dl>
+            <dt>Account total</dt><dd>{formatValue(turn.account_egress_gb, quantity)}</dd>
+            <dt>Attributed to Darts vs Squirts</dt><dd>{formatValue(turn.game_egress_gb, quantity)}</dd>
+          </dl>
+        ) : <p>Relay usage unavailable.</p>}
+      </section>
+    </div>
+  );
+}
+
+export default function Infrastructure() {
+  return (
+    <Report<Usage> path="/api/infrastructure" title="Account usage">
+      {data => (
         <>
-          <section className="panel">
-            <h2>Usage and monthly budget</h2>
+          <div className="section-heading">
             <p>
-              US${n(data.monthlyBudgetUsd)} monthly soft budget.{" "}
-              {data.monthStart
-                ? `Calendar month beginning ${data.monthStart}.`
-                : ""}
+              Cloudflare account analytics
+              {data.monthStart && Number.isFinite(Date.parse(data.monthStart)) &&
+                ` since ${utcDate.format(new Date(data.monthStart))} UTC`}
             </p>
-            {data.available ? (
+            {data.collectedAt && <p>Collected <Timestamp value={data.collectedAt} /></p>}
+          </div>
+          <Budget data={data} />
+          <section className="panel stack">
+            <h3>Game and console Workers</h3>
+            {data.workers?.length ? (
               <>
-                <p>
-                  Observed estimate US${n(data.cost?.observed_estimate_usd)} ·
-                  projected month-end US${n(data.cost?.projected_usd)}.
-                </p>
-                <p>{data.cost?.note}</p>
+                <p>Bars compare sampled requests to the busiest Worker. One player can make many requests.</p>
+                <WorkerTable workers={data.workers} />
               </>
-            ) : (
-              <p>
-                {data.error === "analytics_not_configured"
-                  ? "The account-restricted analytics read credential is not configured."
-                  : "Cloudflare account usage is unavailable."}{" "}
-                Unknown usage is not zero spending.
-              </p>
-            )}
-            <a
-              href="https://dash.cloudflare.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open Cloudflare billing and metrics ↗
-            </a>
+            ) : <p>{data.workers ? 'No Worker records in this window.' : 'Worker metrics unavailable.'}</p>}
           </section>
-          <section className="panel">
-            <h2>Game and console Workers</h2>
-            <p>
-              Cloudflare sampled account analytics. CPU units below are
-              converted from microseconds to milliseconds. API request volume
-              does not measure concurrent humans.
-            </p>
-            {data.workers ? (
-              <div className="table-scroll">
-                <table className="audit-table">
-                  <thead>
-                    <tr>
-                      {[
-                        "Game",
-                        "Service",
-                        "Requests",
-                        "Errors",
-                        "Total CPU ms",
-                        "CPU p95 ms",
-                        "CPU p99 ms",
-                      ].map((label) => (
-                        <th key={label}>{label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.workers.map((row) => (
-                      <tr key={row.service}>
-                        <td>{row.resourceId}</td>
-                        <td>{row.service}</td>
-                        <td>{n(row.requests)}</td>
-                        <td>{n(row.errors)}</td>
-                        <td>{n(row.cpuTimeUs / 1000)}</td>
-                        <td>{n(row.cpuP95Us / 1000)}</td>
-                        <td>{n(row.cpuP99Us / 1000)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p>Worker metrics unavailable.</p>
-            )}
-          </section>
-          <section className="panel">
-            <h2>Durable Objects and TURN</h2>
-            <p>
-              Account totals across all services:{" "}
-              {n(data.durableObjects?.requests)} DO invocations,{" "}
-              {n(data.durableObjects?.errors)} errors,{" "}
-              {n(data.durableObjects?.durationGbSeconds)} GB-seconds of
-              duration, {n(data.durableObjects?.rowsRead)} rows read and{" "}
-              {n(data.durableObjects?.rowsWritten)} rows written.
-            </p>
-            <p>
-              TURN account egress {n(data.turn?.account_egress_gb)} GB · Darts
-              key-attributed egress {n(data.turn?.game_egress_gb)} GB.
-            </p>
-            <p>
-              Website traffic, performance ratings and the published build are
-              available in the website workspace. Pages deployment history, D1
-              storage and invoice totals have separate sources. Game activity
-              and admission limits are available in each game workspace.
-            </p>
-          </section>
+          <AccountTotals data={data} />
+          <p>See the <a href="/sites/quiet-atlas/">website report</a> for traffic and build details. Cloudflare reports D1 storage and invoice totals separately.</p>
         </>
       )}
-    </>
+    </Report>
   );
 }

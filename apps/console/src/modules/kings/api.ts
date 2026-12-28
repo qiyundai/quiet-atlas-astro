@@ -7,6 +7,9 @@ export interface ApiResponse<T> {
   requestId?: string;
 }
 
+const requestTimeoutMs = 20_000;
+export const eventsPerPage = 50;
+export const maxInviteCount = 50;
 let environment = "production";
 const retryKeys = new Map<string, string>();
 export function setEnvironment(value: string) {
@@ -30,7 +33,7 @@ async function request<T>(
     retryKeys.set(retryScope, crypto.randomUUID());
   try {
     const url = new URL(
-      "/api/kings" + path.replace(/^\/api/, "").replace(/^\/auth/, "/auth"),
+      "/api/kings" + path.replace(/^\/api/, ""),
       window.location.origin,
     );
     url.searchParams.set("environment", environment);
@@ -38,7 +41,7 @@ async function request<T>(
       ...opts,
       ...(mutation ? { body: opts?.body ?? "{}" } : {}),
       credentials: "same-origin",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(requestTimeoutMs),
       headers: {
         Accept: "application/json",
         ...(mutation
@@ -71,6 +74,8 @@ async function request<T>(
   if (!res.ok || body.ok !== true) {
     if (mutation && res.status >= 400 && res.status < 500)
       retryKeys.delete(retryScope);
+    if (body.error === "game_not_connected")
+      throw new Error("King’s Search is disconnected in this environment.");
     const id = body.requestId ?? res.headers.get("X-Request-Id");
     throw new Error(
       `${body.error || `Request failed (HTTP ${res.status})`}${id ? ` · Request ${encodeURIComponent(id)}` : ""}`,
@@ -89,7 +94,7 @@ export interface AuditEvent {
   outcome: string;
 }
 export function fetchAudit(offset = 0) {
-  return request<AuditEvent[]>(`/api/audit?limit=50&offset=${offset}`);
+  return request<AuditEvent[]>(`/api/audit?limit=${eventsPerPage}&offset=${offset}`);
 }
 
 export interface ListOptions {
@@ -107,8 +112,6 @@ function query(options: ListOptions = {}) {
   ).toString();
 }
 
-// ── Stats ────────────────────────────────────────────────────────────────
-
 export interface Stats {
   totalUsers: number;
   totalCharacters: number;
@@ -123,8 +126,6 @@ export interface Stats {
 export function fetchStats() {
   return request<Stats>("/api/stats");
 }
-
-// ── Users ────────────────────────────────────────────────────────────────
 
 export interface User {
   id: string;
@@ -163,8 +164,6 @@ export function fetchUser(id: string) {
 export function deleteUser(id: string) {
   return request(`/api/users/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
-
-// ── Characters ───────────────────────────────────────────────────────────
 
 export interface CharacterDetail {
   character: Character;
@@ -208,8 +207,6 @@ export function reviveCharacter(id: string) {
   });
 }
 
-// ── Campaigns ────────────────────────────────────────────────────────────
-
 export interface Campaign {
   id: string;
   created_by: string;
@@ -243,8 +240,6 @@ export function fetchCampaign(id: string) {
   return request<CampaignDetail>(`/api/campaigns/${encodeURIComponent(id)}`);
 }
 
-// ── Active Campaigns ─────────────────────────────────────────────────────
-
 export interface ActiveCampaign {
   user_id: string;
   campaign_id: string;
@@ -275,8 +270,6 @@ export function deleteActiveCampaignByCampaign(campaignId: string) {
   );
 }
 
-// ── Invite Codes ────────────────────────────────────────────────────────
-
 export interface InviteCode {
   code: string;
   created_by: string | null;
@@ -301,12 +294,4 @@ export function deleteInviteCode(code: string) {
   return request(`/api/invite-codes/${encodeURIComponent(code)}`, {
     method: "DELETE",
   });
-}
-
-// ── Auth ─────────────────────────────────────────────────────────────────
-
-export function fetchMe() {
-  return request<{ email: string; name?: string; environment: string }>(
-    "/auth/me",
-  );
 }
