@@ -1,13 +1,12 @@
-.darts-monitoring p {
+.alpha-report p {
   font-size: var(--text-sm);
 }
 
-.darts-monitoring h3 + p {
+.alpha-report h3 + p {
   margin-top: var(--space-1);
 }
 
-.alpha-detail,
-.admission-limits {
+.alpha-detail {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--panel-padding);
@@ -76,66 +75,8 @@
   margin-top: var(--space-2);
 }
 
-.monitor-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-.monitor-filters .toolbar {
-  align-items: end;
-}
-
-.monitor-filters label {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-  text-transform: capitalize;
-  flex: 1 1 var(--metric-min);
-}
-
-.monitor-filters button {
-  flex: 1 0 auto;
-}
-
-.monitor-filters p {
-  margin-top: var(--space-3);
-}
-
-.admission-chart,
-.admission-limit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-.admission-chart figcaption,
-.admission-chart > div,
-.admission-limit > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.admission-chart > div {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  margin-bottom: var(--space-3);
-}
-
-.admission-chart svg {
-  width: 100%;
-  height: var(--admission-plot-height);
-  border-bottom: var(--rule) solid var(--line);
-  fill: var(--accent);
-}
-
 @media (max-width: 48rem) {
-  .alpha-detail,
-  .admission-limits {
+  .alpha-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 

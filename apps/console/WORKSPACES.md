@@ -31,13 +31,18 @@ for every kind. Add a custom path keyed by the resource ID only if helpful.
 - Add a narrow handler under `worker/` and register it in `worker/index.ts`.
   [Lacuna](worker/lacuna.ts) demonstrates a private summary. Select the binding
   on the server, validate the exact route and input, and return only allowed
-  fields. Keep local reads disconnected. Give any reachability probe a fixed
-  target in [worker/services.ts](worker/services.ts).
+  fields. Keep local reads disconnected. For a reachability probe, add a fixed
+  target in [worker/services.ts](worker/services.ts) and register the
+  `service-reachability` or `public-reachability` capability.
+- Keep provider-wide status separate from game activity. The Darts
+  `eos-status` panel uses a single [Epic feed](worker/eos.ts) with fixed
+  component IDs, a time limit and a response size limit. Check group membership
+  and display unknown for missing components. Reuse that panel for EOS outages.
 - Add optional `snapshot` pairs of metric key and readable label only after
   [worker/games.ts](worker/games.ts) supports that game's summary and explicitly
   allows those keys. Supply units, window, source and collection time. Add an
   optional fixed `audit` API path for an environment-aware audit feed. Activity
-  adds the game filter automatically. Use `AdminAuditEvent` for event shape.
+  adds the game filter when multiple feeds exist. Use `AdminAuditEvent` for event shape.
 - For mutations, preserve verified owner identity, origin checks, allowlisted
   actions and stable retry keys. Use [Confirm](src/modules/Confirm.tsx) for
   destructive operations. Commit the business change and audit event atomically

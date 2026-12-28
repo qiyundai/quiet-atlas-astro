@@ -27,7 +27,7 @@ interface Usage {
     rowsRead: number | null;
     rowsWritten: number | null;
   } | null;
-  turn: { account_egress_gb: number | null; game_egress_gb: number | null } | null;
+  turn: { account_egress_gb: number | null } | null;
   cost: {
     observed_estimate_usd: number | null;
     projected_usd: number | null;
@@ -138,12 +138,11 @@ function AccountTotals({ data }: { data: Usage }) {
         ) : <p>Durable Object usage unavailable.</p>}
       </section>
       <section className="panel stack">
-        <h3>TURN relay traffic</h3>
-        <p>Outbound data in gigabytes</p>
+        <h3>Cloudflare TURN traffic</h3>
+        <p>Account-wide egress in gigabytes. Epic relays are excluded.</p>
         {turn ? (
           <dl>
             <dt>Account total</dt><dd>{formatValue(turn.account_egress_gb, quantity)}</dd>
-            <dt>Attributed to Darts vs Squirts</dt><dd>{formatValue(turn.game_egress_gb, quantity)}</dd>
           </dl>
         ) : <p>Relay usage unavailable.</p>}
       </section>

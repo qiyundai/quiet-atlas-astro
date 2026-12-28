@@ -41,7 +41,7 @@ export default function Activity() {
       <div className="section-heading">
         <div>
           <h2 id="history">Administrative changes</h2>
-          <p>Latest 100 actions and rejections per game</p>
+          <p>{sources.length === 1 ? `${sources[0].name} · Latest 100 actions and rejections` : 'Latest 100 actions and rejections per game'}</p>
         </div>
         <button type="button" disabled={busy} onClick={refresh}>Refresh</button>
       </div>
@@ -52,12 +52,12 @@ export default function Activity() {
             <option value="staging">Staging</option>
           </select>
         </label>
-        <label className="toolbar">Game
+        {sources.length > 1 && <label className="toolbar">Game
           <select value={game} onChange={event => setGame(event.target.value)}>
             <option value="">All games</option>
             {sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
       {errors.map(error => <p className="notice" key={error} role="alert">{error}</p>)}
       {busy && <p role="status">Loading activity…</p>}

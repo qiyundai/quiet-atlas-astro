@@ -25,22 +25,12 @@ interface KingsService extends ConsoleService {
     request: SummaryRequest & { limit: number; offset: number },
   ): Promise<{ status: number; body: unknown }>;
 }
-interface DartsService extends ConsoleService {
-  getInfrastructure(request: SummaryRequest): Promise<unknown>;
-  getMonitoring(
-    request: SummaryRequest & {
-      options: {
-        hours: number;
-        environment: string;
-        build: string;
-        filters: Record<string, string>;
-      };
-    },
-  ): Promise<unknown>;
-  mutate(
-    request: SummaryRequest & { action: string; idempotencyKey: string },
-  ): Promise<{ status: number; body: unknown }>;
-  getAudit(request: SummaryRequest): Promise<{ status: number; body: unknown }>;
+interface AccountReports {
+  getInfrastructure(request: SummaryRequest): Promise<{
+    schemaVersion: 1;
+    workers: { resourceId: string; service: string }[] | null;
+    turn: { account_egress_gb: number | null } | null;
+  }>;
 }
 export class GameError extends Error {
   constructor(
@@ -167,15 +157,25 @@ export async function gameApi(
     if (request.method !== "GET")
       throw new GameError(405, "method_not_allowed");
     if (url.search) throw new GameError(400, "invalid_filter");
-    if (env.ENVIRONMENT === "local" || !env.DARTS_OPS)
+    if (env.ENVIRONMENT === "local" || !env.ACCOUNT_REPORTS)
       throw new GameError(503, "game_not_connected");
-    return Response.json(
-      await bounded(
-        (env.DARTS_OPS as Fetcher & DartsService).getInfrastructure(
-          context("darts-vs-squirts", actor, requestId, "production"),
-        ),
+    const report = await bounded(
+      (env.ACCOUNT_REPORTS as Fetcher & AccountReports).getInfrastructure(
+        context("darts-vs-squirts", actor, requestId, "production"),
       ),
     );
+    if (report?.schemaVersion !== 1)
+      throw new GameError(503, "invalid_account_response");
+    const workers = report.workers?.filter(({ resourceId, service }) =>
+      service === "darts-vs-squirts-feedback" ||
+      (resourceId !== "darts-vs-squirts" && !service.startsWith("darts-vs-squirts-")),
+    ) ?? null;
+    const egress = report.turn?.account_egress_gb;
+    return Response.json({
+      ...report,
+      workers,
+      turn: report.turn ? { account_egress_gb: Number.isFinite(egress) ? egress : null } : null,
+    });
   }
   if (
     url.pathname.startsWith("/api/kings/") &&
@@ -323,11 +323,7 @@ export async function gameApi(
       throw new GameError(503, "invalid_game_response");
     return Response.json(result.body, { status: result.status });
   }
-  const summary =
-    /^\/api\/games\/(kings-search|darts-vs-squirts)\/summary$/.exec(
-      url.pathname,
-    );
-  if (summary) {
+  if (url.pathname === "/api/games/kings-search/summary") {
     if (request.method !== "GET")
       throw new GameError(405, "method_not_allowed");
     if (
@@ -337,46 +333,32 @@ export async function gameApi(
     )
       throw new GameError(400, "invalid_filter");
     const binding =
-      summary[1] === "kings-search"
-        ? environment === "staging"
-          ? env.KINGS_STAGE
-          : env.KINGS_ADMIN
-        : env.DARTS_OPS;
+      environment === "staging" ? env.KINGS_STAGE : env.KINGS_ADMIN;
     if (env.ENVIRONMENT === "local" || !binding)
       throw new GameError(503, "game_not_connected");
     const result = await bounded(
       (binding as Fetcher & ConsoleService).getSummary(
-        context(summary[1] as ResourceId, actor, requestId, environment),
+        context("kings-search", actor, requestId, environment),
       ),
     );
     if (
       !result ||
       result.schemaVersion !== 1 ||
-      result.resourceId !== summary[1] ||
+      result.resourceId !== "kings-search" ||
       !Array.isArray(result.metrics) ||
       result.metrics.length > 32
     )
       throw new GameError(503, "invalid_game_response");
-    const keys =
-      summary[1] === "kings-search"
-        ? [
-            "totalUsers",
-            "totalCharacters",
-            "totalCampaigns",
-            "activeCampaigns",
-            "totalWins",
-            "completedCampaigns",
-            "activeSlots",
-            "availableInvites",
-          ]
-        : [
-            "rooms",
-            "humans",
-            "roomAttempts",
-            "credentialAttempts",
-            "roomLimit",
-            "credentialLimit",
-          ];
+    const keys = [
+      "totalUsers",
+      "totalCharacters",
+      "totalCampaigns",
+      "activeCampaigns",
+      "totalWins",
+      "completedCampaigns",
+      "activeSlots",
+      "availableInvites",
+    ];
     if (
       !["ready", "degraded", "unknown"].includes(result.readiness) ||
       !Number.isFinite(Date.parse(result.collectedAt)) ||
@@ -405,90 +387,6 @@ export async function gameApi(
         source,
       })),
     });
-  }
-  if (
-    url.pathname === "/api/games/darts-vs-squirts/admission" ||
-    url.pathname === "/api/games/darts-vs-squirts/audit"
-  ) {
-    if (env.ENVIRONMENT === "local" || !env.DARTS_OPS)
-      throw new GameError(503, "game_not_connected");
-    const service = env.DARTS_OPS as Fetcher & DartsService;
-    const verified = context("darts-vs-squirts", actor, requestId, environment);
-    if (url.pathname.endsWith("/audit")) {
-      if (request.method !== "GET")
-        throw new GameError(405, "method_not_allowed");
-      if (
-        [...url.searchParams.keys()].some((key) => key !== "environment") ||
-        url.searchParams.getAll("environment").length > 1
-      )
-        throw new GameError(400, "invalid_filter");
-      const result = await bounded(service.getAudit(verified));
-      return Response.json(result.body, { status: result.status });
-    }
-    if (request.method !== "POST")
-      throw new GameError(405, "method_not_allowed");
-    const { body, idempotencyKey } = await commandBody(request, url);
-    if (
-      Object.keys(body).length !== 1 ||
-      !["admission_pause", "admission_resume"].includes(body.action as string)
-    )
-      throw new GameError(400, "unsupported_action");
-    const result = await bounded(
-      service.mutate({
-        ...verified,
-        action: body.action as string,
-        idempotencyKey,
-      }),
-    );
-    return Response.json(result.body, { status: result.status });
-  }
-  if (url.pathname === "/api/games/darts-vs-squirts/monitoring") {
-    if (request.method !== "GET") throw new GameError(405, "read_only_module");
-    if (env.ENVIRONMENT === "local" || !env.DARTS_OPS)
-      throw new GameError(503, "game_not_connected");
-    const filters: Record<string, string> = {};
-    const allowed = [
-      "hours",
-      "environment",
-      "build",
-      "platform",
-      "map",
-      "mode",
-      "role",
-      "route",
-    ];
-    if (
-      [...url.searchParams.keys()].length !==
-        new Set(url.searchParams.keys()).size ||
-      [...url.searchParams.keys()].some((key) => !allowed.includes(key))
-    )
-      throw new GameError(400, "invalid_filter");
-    for (const key of allowed.slice(3))
-      if (url.searchParams.get(key)) filters[key] = url.searchParams.get(key)!;
-    const hours = Number(url.searchParams.get("hours") ?? 24),
-      build = url.searchParams.get("build") ?? "";
-    const choices: Record<string, string[]> = {
-      platform: ["Windows", "Linux", "macOS", "Web", "Other"],
-      map: ["house", "konbini", "lobby"],
-      mode: ["toybox", "deathmatch", "team_deathmatch", "lobby"],
-      role: ["host", "guest"],
-      route: ["direct", "relay", "mixed", "unknown"],
-    };
-    if (
-      ![1, 24, 168, 2160].includes(hours) ||
-      (build && !/^[a-zA-Z0-9_.+-]{1,64}$/.test(build)) ||
-      Object.entries(filters).some(
-        ([key, value]) => !choices[key]?.includes(value),
-      )
-    )
-      throw new GameError(400, "invalid_filter");
-    const result = await bounded(
-      (env.DARTS_OPS as Fetcher & DartsService).getMonitoring({
-        ...context("darts-vs-squirts", actor, requestId, environment),
-        options: { hours, environment, build, filters },
-      }),
-    );
-    return Response.json(result);
   }
   return null;
 }

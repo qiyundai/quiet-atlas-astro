@@ -13,13 +13,9 @@ const catalog = [
   },
   {
     id: 'darts-vs-squirts', name: 'Darts vs Squirts', kind: 'game',
-    description: 'Rooms, connections, playtests and admission.',
-    migration: 'linked', legacyAdmin: 'https://dvs-ops.quietatlas.io',
-    capabilities: ['service-reachability', 'private-summary', 'game-monitoring', 'audited-admission'],
-    snapshot: [
-      ['rooms', 'Observed rooms'], ['humans', 'Leased members'], ['roomAttempts', 'Attempts this hour']
-    ],
-    audit: '/api/games/darts-vs-squirts/audit'
+    description: 'Opt-in play counts, feedback and Epic Online Services status.',
+    migration: 'linked',
+    capabilities: ['play-counts', 'player-feedback', 'eos-status']
   },
   {
     id: 'nomadic-hearth', name: 'Nomadic Hearth', kind: 'game',
@@ -29,7 +25,7 @@ const catalog = [
   {
     id: 'lacuna', name: 'Lacuna', kind: 'app',
     description: 'Accounts, mail, encrypted storage and reflection costs.',
-    migration: 'linked', capabilities: ['operational-summary']
+    migration: 'linked', capabilities: ['service-reachability', 'operational-summary']
   },
   {
     id: 'quiet-atlas', name: 'Quiet Atlas', kind: 'site',
@@ -43,3 +39,9 @@ export type ResourceId = typeof catalog[number]['id'];
 export const resources: readonly Resource[] = catalog.map(resource => ({
   ...resource, path: `/${resource.kind}s/${resource.id}/`
 }));
+
+export function hasProbe(resource: Resource) {
+  return resource.migration === 'linked' && resource.capabilities.some(
+    capability => capability === 'service-reachability' || capability === 'public-reachability'
+  );
+}

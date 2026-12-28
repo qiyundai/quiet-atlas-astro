@@ -28,10 +28,10 @@ export async function websiteApi(request:Request,env:Cloudflare.Env,actor:Consol
   const url=new URL(request.url);if(url.pathname!=='/api/sites/quiet-atlas')return null;
   if(request.method!=='GET')throw new GameError(405,'method_not_allowed');
   if([...url.searchParams.keys()].some(key=>key!=='hours') || url.searchParams.getAll('hours').length>1 || !['24','168','720'].includes(url.searchParams.get('hours')??'168'))throw new GameError(400,'invalid_filter');
-  if(env.ENVIRONMENT==='local'||!env.DARTS_OPS)throw new GameError(503,'game_not_connected');
+  if(env.ENVIRONMENT==='local'||!env.ACCOUNT_REPORTS)throw new GameError(503,'game_not_connected');
   const hours=Number(url.searchParams.get('hours')??168);
   const [analytics,publication]=await Promise.allSettled([
-    bounded((env.DARTS_OPS as Fetcher & WebsiteService).getWebsite({...context('quiet-atlas',actor,requestId,'production'),hours})),publishedWebsite()
+    bounded((env.ACCOUNT_REPORTS as Fetcher & WebsiteService).getWebsite({...context('quiet-atlas',actor,requestId,'production'),hours})),publishedWebsite()
   ]);
   const source=analytics.status==='fulfilled'?analytics.value:null;
   const valid=source?.schemaVersion===1 && source.resourceId==='quiet-atlas';

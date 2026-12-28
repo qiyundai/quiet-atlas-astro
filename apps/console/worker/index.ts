@@ -4,6 +4,7 @@ import { resources } from '../shared/registry';
 import { gameApi, GameError } from './games';
 import { websiteApi } from './website';
 import { alphaApi } from './alpha';
+import { eosApi } from './eos';
 import { lacunaApi } from './lacuna';
 import hydrationHashes from '../.generated/csp.json';
 
@@ -33,7 +34,9 @@ export default {
       const path = new URL(request.url).pathname;
       if (path === '/api' || path.startsWith('/api/')) {
         route = path === '/api/session' ? 'session' : path === '/api/resources' ? 'resources' : path === '/api/overview' ? 'overview' : 'unknown-api';
-        const gameResponse = await alphaApi(request, env) ?? await lacunaApi(request, env) ?? await websiteApi(request, env, actor, requestId) ?? await gameApi(request, env, actor, requestId);
+        const gameResponse = await eosApi(request, env) ?? await alphaApi(request, env)
+          ?? await lacunaApi(request, env) ?? await websiteApi(request, env, actor, requestId)
+          ?? await gameApi(request, env, actor, requestId);
         if (gameResponse) { route = 'game-api'; response = gameResponse; }
         else if (request.method !== 'GET') response = json({ error: 'method_not_allowed', requestId }, 405);
         else if (route === 'session') response = json({ schemaVersion: 1, role: 'owner', environment: env.ENVIRONMENT, version: '0.3.0' });

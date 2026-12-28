@@ -1,4 +1,4 @@
-import { resources } from '../shared/registry';
+import { hasProbe, resources } from '../shared/registry';
 import type { Overview, Resource, ServiceStatus } from '../shared/contracts';
 
 const TIMEOUT_MS = 3000;
@@ -30,8 +30,8 @@ export async function probe(resource: Resource, env: Cloudflare.Env): Promise<Se
     resourceId: resource.id, availability: 'unknown', checkedAt, latencyMs: null,
     evidence: 'not-connected', detail: 'Service status has not been connected.', monitoring: 'pending'
   };
-  if (env.ENVIRONMENT === 'local' || resource.migration === 'planned') return base;
-  const binding = resource.id === 'lacuna' ? env.LACUNA_OPS : resource.id === 'kings-search' ? env.KINGS_API : resource.id === 'darts-vs-squirts' ? env.DARTS_SIGNALING : undefined;
+  if (env.ENVIRONMENT === 'local' || !hasProbe(resource)) return base;
+  const binding = resource.id === 'lacuna' ? env.LACUNA_OPS : resource.id === 'kings-search' ? env.KINGS_API : undefined;
   if (resource.id !== 'quiet-atlas' && !binding) return base;
   const started = performance.now();
   const controller = new AbortController();

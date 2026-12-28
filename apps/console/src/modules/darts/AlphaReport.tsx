@@ -32,8 +32,8 @@ function Rounds({ counts, since }: Report) {
   return (
     <section className="stack">
       <div>
-        <h3>Play counts</h3>
-        <p>Last 7 days from {since} UTC · All builds</p>
+        <h3>Opt-in play counts</h3>
+        <p>7 days from {since} UTC · All reporting builds</p>
       </div>
       {counts.length ? (
         <>
@@ -104,15 +104,19 @@ function Rounds({ counts, since }: Report) {
       ) : (
         <p>No play counts received in this window.</p>
       )}
-      <p>
-        Bars compare opt-in counts to the highest reported mode. A dash means no reports. Rematches
-        also count as starts. Quitting can leave a round unrecorded.
-      </p>
+      <details>
+        <summary>How counts work</summary>
+        <p>Windows players can enable Share play counts in Feedback. It starts off.
+          Each participating client reports its own rounds. Several clients can report the same online match.</p>
+        <p>Bars compare modes to the highest reported count. A dash means no reports.
+          Rematches also count as starts. Quitting can leave a round unrecorded.</p>
+      </details>
     </section>
   );
 }
 
 function Inbox({ notes }: Report) {
+  const isTest = (note: Note) => note.build === "0.0.0-dev.0" && note.message.startsWith("[QA only]");
   return (
     <section className="stack">
       <div>
@@ -124,13 +128,13 @@ function Inbox({ notes }: Report) {
           {notes.map((note, index) => (
             <li key={index}>
               <div className="toolbar">
-                <strong
+                {isTest(note) ? <strong className="badge info">QA check</strong> : <strong
                   className={
                     note.rating < ratings.indexOf("Good") ? "badge warning" : "badge positive"
                   }
                 >
                   {ratings[note.rating]}
-                </strong>
+                </strong>}
                 <span>{note.topic}</span>
               </div>
               {note.message && <blockquote dir="auto">{note.message}</blockquote>}
@@ -174,7 +178,7 @@ export default function AlphaReport() {
   }, [attempt]);
 
   return (
-    <section className="panel stack" aria-labelledby="alpha-heading">
+    <section className="panel stack alpha-report" aria-labelledby="alpha-heading">
       <div className="section-heading">
         <h2 id="alpha-heading">Alpha playtests</h2>
         <button

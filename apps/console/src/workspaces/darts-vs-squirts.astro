@@ -1,4 +1,14 @@
 ---
-import DartsMonitoring from '../modules/darts/DartsMonitoring';
+import AlphaReport from '../modules/darts/AlphaReport';
+import EosStatus from '../components/EosStatus.astro';
+import '../modules/darts/darts.css';
 ---
-<DartsMonitoring client:only="react" />
+<AlphaReport client:only="react" />
+<EosStatus />
+<section class="panel section-heading">
+  <div>
+    <h2>Game analytics</h2>
+    <p>For concurrent online clients, select Darts vs Squirts in the Epic Developer Portal and open Analytics.</p>
+  </div>
+  <a class="button" href="https://dev.epicgames.com/portal/" target="_blank" rel="noopener noreferrer">Epic Developer Portal ↗</a>
+</section>

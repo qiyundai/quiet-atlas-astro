@@ -37,11 +37,11 @@ The browser tests provide synthetic data for populated, empty and failed states.
 | Workspace | Source | What it shows |
 | --- | --- | --- |
 | King’s Search | KINGS_API, KINGS_ADMIN, KINGS_STAGE | Reachability, players, characters, campaigns, slots, invitations and audit |
-| Darts vs Squirts | DARTS_SIGNALING, DARTS_OPS, DARTS_ALPHA | Admission, leases, quality, play counts and feedback |
+| Darts vs Squirts | DARTS_ALPHA and Epic’s public component feed | Opt-in client events, feedback and platform status |
 | Lacuna | LACUNA_OPS | Maintenance, accounts, sign-in requests, storage and reflection budget |
-| Quiet Atlas website | Fixed public URL and website reporting service | Availability, traffic, performance ratings and published build |
+| Quiet Atlas website | Fixed public URL and ACCOUNT_REPORTS | Availability, traffic, performance ratings and published build |
 | Nomadic Hearth | Planned | Reserved route with no probe |
-| Infrastructure | Private operations service | Sampled usage, relay traffic and cost estimates |
+| Infrastructure | ACCOUNT_REPORTS | Sampled usage, account-wide Cloudflare relay traffic and cost estimates |
 | Activity | Registered game audit feeds | Latest 100 recorded actions and rejections per game |
 
 Overview reads bounded status checks and independent game snapshots on entry
@@ -52,6 +52,27 @@ and distinguish snapshots, event totals and sampled estimates.
 The account analytics read credential belongs to private operations. Rotate it
 before January 7, 2027. Keep owner identifiers, access settings, tokens, player
 records and provisioned values out of Git, browser logs and public runbooks.
+
+### Darts vs Squirts
+
+Online matches use Epic Online Services (EOS). The console reads two independent sources.
+
+- [Alpha reports](worker/alpha.ts) contain seven UTC days of opt-in counts
+  from participating clients and the latest 20 feedback notes from 30 days.
+  Windows players can submit feedback while keeping play counts off. Multiple
+  clients can report one match. Missing reports tell us nothing about player totals.
+- [Epic status](worker/eos.ts) reads [Epic’s public feed](https://status.epicgames.com/api/v2/components.json)
+  for game sign-in, lobbies and peer-to-peer connectivity. These indicators
+  cover Epic’s platform. For concurrent clients, choose the game in
+  [Developer Portal](https://dev.epicgames.com/portal/) and open Analytics.
+  See [EOS Metrics](https://dev.epicgames.com/docs/epic-online-services/player-and-game-data/eos-metrics-interface)
+  for session reporting requirements.
+
+The console retired Darts signaling checks, admission controls, audit and
+game-specific relay metrics. The shared reporting service still has the deployed
+name `darts-vs-squirts-ops` and requires its original resource ID for its private
+RPC contract. Keep it for website and account reports. Cloudflare account
+totals retain all billable usage. The Worker table omits retired Darts services.
 
 ## Verify before publishing
 

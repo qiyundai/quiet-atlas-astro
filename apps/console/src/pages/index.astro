@@ -1,8 +1,10 @@
 ---
 import Console from '../layouts/Console.astro';
 import Icon from '../components/Icon.astro';
-import { resources } from '../../shared/registry';
+import EosStatus from '../components/EosStatus.astro';
+import { hasProbe, resources } from '../../shared/registry';
 const connected = resources.filter(resource => resource.migration === 'linked');
+const eosGame = connected.find(resource => resource.capabilities.includes('eos-status'));
 const kinds = { site: 'Website', app: 'Application', game: 'Game' };
 ---
 <Console title="Overview">
@@ -19,7 +21,7 @@ const kinds = { site: 'Website', app: 'Application', game: 'Game' };
     </div>
     <div class="directory-columns" aria-hidden="true"><span>Service</span><span>Availability</span><span>Response time</span></div>
     <ul>
-      {connected.map(resource => (
+      {connected.filter(hasProbe).map(resource => (
         <li data-resource={resource.id}>
           <a class="directory-row" href={resource.path}>
             <span class="resource-name">
@@ -52,6 +54,7 @@ const kinds = { site: 'Website', app: 'Application', game: 'Game' };
           <p class="caption" data-collected role="status">Loading game data…</p>
         </article>
       ))}
+      {eosGame && <EosStatus game={eosGame} />}
     </div>
   </section>
 </Console>

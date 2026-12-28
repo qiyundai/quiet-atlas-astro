@@ -1,0 +1,35 @@
+---
+import { eosServices, eosStatusUrl } from '../../shared/eos';
+import Icon from './Icon.astro';
+import type { Resource } from '../../shared/contracts';
+
+interface Props { game?: Resource }
+const { game } = Astro.props;
+---
+<section class="panel stack" data-eos aria-labelledby="eos-heading">
+  <div class="section-heading">
+    {game ? <>
+      <h3 id="eos-heading"><a href={game.path}>{game.name} <Icon name="next" /></a></h3>
+      <span class="muted">Epic network status</span>
+    </> : <>
+      <div>
+        <h2 id="eos-heading">Epic Online Services</h2>
+        <p>Platform-wide status for online play</p>
+      </div>
+      <button id="refresh" type="button" aria-label="Refresh Epic status"><Icon name="refresh" /><span>Refresh</span></button>
+    </>}
+  </div>
+  <div class="eos-services">
+    {Object.entries(eosServices).map(([key, label]) => (
+      <div>
+        <span>{label}</span>
+        <span class="badge" data-service={key}>Checking</span>
+      </div>
+    ))}
+  </div>
+  <div class="section-heading caption">
+    <p data-eos-time role="status">Checking Epic…</p>
+    {game ? <a href={game.path}>Play counts & feedback</a> :
+      <a href={eosStatusUrl} target="_blank" rel="noopener noreferrer">Epic status history ↗</a>}
+  </div>
+</section>

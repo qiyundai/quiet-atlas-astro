@@ -1,4 +1,5 @@
 import { readJson } from '../lib/read';
+import { refreshEos } from './eos';
 import type { ConsoleService, Overview, ServiceStatus } from '../../shared/contracts';
 
 const menu = document.querySelector<HTMLButtonElement>('#menu')!;
@@ -114,7 +115,7 @@ async function refresh() {
   refreshButton.disabled = true;
   const label = refreshButton.querySelector('span')!;
   label.textContent = 'Refreshing…';
-  await Promise.allSettled([checkServices(), ...snapshots.map(loadSnapshot)]);
+  await Promise.allSettled([rows.length && checkServices(), refreshEos(), ...snapshots.map(loadSnapshot)]);
   label.textContent = 'Refresh';
   refreshButton.disabled = false;
 }

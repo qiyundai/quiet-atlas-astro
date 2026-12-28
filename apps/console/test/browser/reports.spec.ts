@@ -22,7 +22,7 @@ const infrastructure = {
     { resourceId: 'quiet-atlas', service: 'test-site', requests: 20, errors: 0, cpuTimeUs: 0 },
   ],
   durableObjects: null,
-  turn: { account_egress_gb: 0, game_egress_gb: null },
+  turn: { account_egress_gb: 0 },
 };
 
 test('Website shows only complete rating distributions and keeps build details when analytics fails', async ({ page }) => {
@@ -74,7 +74,8 @@ test('Infrastructure compares Workers, distinguishes missing data and reports ov
   await expect(game.getByRole('cell', { name: '1.277' })).toBeVisible();
   await expect(game.locator('meter')).toHaveAttribute('max', '20');
   await expect(game.locator('meter')).toHaveAttribute('value', '5');
-  await expect(usage.locator('dd')).toHaveText(['0', 'Unavailable']);
+  await expect(usage.locator('dd')).toHaveText(['0']);
+  await expect(usage.getByText(/Attributed to Darts/)).toHaveCount(0);
   const refresh = usage.getByRole('button', { name: 'Refresh' });
   report = { ...infrastructure, cost: { ...infrastructure.cost, observed_estimate_usd: 35 } };
   await refresh.click();
