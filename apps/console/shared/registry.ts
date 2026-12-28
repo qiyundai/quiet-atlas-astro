@@ -18,6 +18,11 @@ const catalog = [
     capabilities: ['play-counts', 'player-feedback', 'eos-status']
   },
   {
+    id: 'bullet-well', name: 'Bullet Well', kind: 'game',
+    description: 'Opt-in play counts, return rates and Daily Well purchases.',
+    migration: 'linked', capabilities: ['play-counts']
+  },
+  {
     id: 'nomadic-hearth', name: 'Nomadic Hearth', kind: 'game',
     description: 'Monitoring and administration are planned.',
     migration: 'planned', capabilities: []

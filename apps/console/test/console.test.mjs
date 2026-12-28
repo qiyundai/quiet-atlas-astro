@@ -438,3 +438,36 @@ test('alpha shows only allowlisted owner data and fails closed without a service
   assert.equal((await mf.dispatchFetch(path + '?environment=staging',{headers})).status,400);
   assert.equal((await mf.dispatchFetch(path,{headers,method:'POST'})).status,405);
 });
+
+test('Bullet Well passes on known counts only and fails closed', async () => {
+  const path = 'https://console.test/api/games/bullet-well';
+  const headers = { 'Cf-Access-Jwt-Assertion': await token() };
+  assert.equal((await runtime().dispatchFetch(path + '?days=7', { headers })).status, 503);
+  const good = {
+    version: 1, days: 7, since: '2026-12-22', checkedAt: '2026-12-28T10:00:00.000Z',
+    daily: [{ day: '2026-12-28', players: 3, runs: 9 }],
+    counts: [{ key: 'open', n: 3 }, { key: 'controls:two-fixed', n: 9 }, { key: 'back:7', n: 1 }],
+    platforms: [{ os: 'windows-demo', n: 3 }], builds: [{ app: '1.0.0', n: 3 }],
+    cohorts: [{ back: 1, players: 4, returned: 2 }]
+  };
+  let answer = good;
+  const mf = runtime(env, { BULLET_WELL_COUNTS: async request => {
+    assert.equal(request.url, 'https://console-service.internal/summary?days=7');
+    return Response.json(answer);
+  } });
+  const read = (query = '?days=7', init) => mf.dispatchFetch(path + query, { headers, ...init });
+  assert.equal((await mf.dispatchFetch(path + '?days=7')).status, 401);
+  answer = { ...good, secret: 'hidden', daily: good.daily.map(row => ({ ...row, player: 'hidden' })) };
+  assert.deepEqual(await (await read()).json(), {
+    schemaVersion: 1, resourceId: 'bullet-well', days: 7, since: good.since, checkedAt: good.checkedAt, daily: good.daily,
+    counts: { open: 3, 'controls:two-fixed': 9, 'back:7': 1 },
+    platforms: [{ name: 'windows-demo', players: 3 }], builds: [{ name: '1.0.0', players: 3 }], cohorts: good.cohorts
+  });
+  for (const query of ['', '?days=8', '?days=7&x=1', '?x=1&days=7', '?days=7&days=30']) assert.equal((await read(query)).status, 400, query);
+  assert.equal((await read('?days=7', { method: 'POST' })).status, 405);
+  for (const bad of [
+    null, { ...good, version: 2 }, { ...good, days: 30 }, { ...good, since: 'soon' }, { ...good, counts: [{ key: 'email:me', n: 1 }] },
+    { ...good, counts: [{ key: 'open', n: -1 }] }, { ...good, builds: [{ app: '<b>', n: 1 }] }, { ...good, platforms: [{ os: 'x', n: 1 }] },
+    { ...good, daily: Array(9).fill(good.daily[0]) }, { ...good, pad: 'x'.repeat(50000) }
+  ]) { answer = bad; assert.equal((await read()).status, 503, JSON.stringify(bad).slice(0, 80)); }
+});

@@ -38,6 +38,7 @@ The browser tests provide synthetic data for populated, empty and failed states.
 | --- | --- | --- |
 | King’s Search | KINGS_API, KINGS_ADMIN, KINGS_STAGE | Reachability, players, characters, campaigns, slots, invitations and audit |
 | Darts vs Squirts | DARTS_ALPHA and Epic’s public component feed | Opt-in client events, feedback and platform status |
+| Bullet Well | BULLET_WELL_COUNTS | Opt-in play counts for 7, 30 or 90 UTC days |
 | Lacuna | LACUNA_OPS | Maintenance, accounts, sign-in requests, storage and reflection budget |
 | Quiet Atlas website | Fixed public URL and ACCOUNT_REPORTS | Availability, traffic, performance ratings and published build |
 | Nomadic Hearth | Planned | Reserved route with no probe |
@@ -73,6 +74,19 @@ game-specific relay metrics. The shared reporting service still has the deployed
 name `darts-vs-squirts-ops` and requires its original resource ID for its private
 RPC contract. Keep it for website and account reports. Cloudflare account
 totals retain all billable usage. The Worker table omits retired Darts services.
+
+### Bullet Well
+
+[Play counts](worker/bullet-well.ts) come from the game's own
+`bullet-well-counts` Worker, kept in `leaderboard/playcounts` of the Bullet Well
+repository. Players choose Share or No thanks on first launch. Counts are daily
+tallies without a player ID, so they describe only players who share. Purchase
+steps show interest; App Store Connect and Google Play hold sales figures.
+
+Publish the Bullet Well Worker before a console version that binds to it.
+To see the page with sample data, build this console, then run
+`node playcounts/preview.js sample` in the game's `leaderboard` folder with
+`QUIET_ATLAS_CONSOLE` set to this directory.
 
 ## Verify before publishing
 

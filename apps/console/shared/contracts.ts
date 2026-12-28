@@ -77,3 +77,16 @@ export interface WebsiteAnalytics {
 export interface WebsiteReport extends WebsiteAnalytics {
   publication:{available:boolean;commit:string|null;builtAt:string|null};
 }
+
+export interface BulletWellReport {
+  schemaVersion: 1;
+  resourceId: 'bullet-well';
+  days: number;
+  since: string;
+  checkedAt: string;
+  daily: { day: string; players: number; runs: number }[];
+  counts: Record<string, number>;
+  platforms: { name: string; players: number }[];
+  builds: { name: string; players: number }[];
+  cohorts: { back: number; players: number; returned: number }[];
+}
