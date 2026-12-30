@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "quiet-atlas-receipts",
+  "main": "worker/receipts.ts",
+  "compatibility_date": "2026-10-08",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "receipts.quietatlas.io", "custom_domain": true }],
+  "assets": { "directory": "./.generated/receipts", "binding": "ASSETS", "run_worker_first": true },
+  "services": [
+    { "binding": "INBOX", "service": "quiet-atlas-console", "entrypoint": "ExpenseInbox" }
+  ],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "37162283", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

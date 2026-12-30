@@ -1,0 +1,14 @@
+main.stack {
+  width: min(var(--readable), 100% - var(--gutter) * 2);
+  margin: var(--space-10) auto;
+  gap: var(--space-8);
+}
+.pair-code {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+.pair-code h2 { font-size: var(--text-sm); }
+.pair-code code { color: var(--accent-hover); font-size: var(--text-md); user-select: all; }

@@ -2,27 +2,57 @@
 
 The [owner console](https://admin.quietatlas.io/expenses/) reads and writes the
 private `EXPENSES` D1 binding. The initial ledger was imported once. No Google
-account, Sheets API, polling job or external write key is needed. Gmail evidence
-links open in the owner's browser. The Worker never opens those links.
+account, Sheets API, polling job or shared write key is needed. Evidence links
+open in the owner's browser. Neither Worker follows them.
 
 ## Work with a GPT Dot
 
-1. Open **Expenses → Import from Dot → Copy instructions**. Give the instructions
-   to the Dot along with a date range and the Gmail sources it may check.
-2. Ask for a JSON file or plain JSON. A Dot with access to the signed-in owner
-   browser can open the same dialog and prepare the preview. Keep Cloudflare
-   credentials, Access cookies, card numbers and email bodies out of prompts.
-3. Load the file or paste the object and choose **Preview batch**. Review the
-   receipts, payment status, original amounts, verified CAD and evidence links.
-   Existing entries are skipped. Only **Save batch** writes additions.
-4. For a payment matching a previous invoice, search by vendor or receipt ID
-   and choose **Details → Edit**. Correct the original record. Resolve the
-   corresponding task only after checking the evidence.
+1. Ask the Dot to visit [Receipt submissions](https://receipts.quietatlas.io/)
+   in the browser it uses each week, select **Request pairing code** and return
+   the code. The owner opens [Approvals](https://admin.quietatlas.io/expenses/#approvals)
+   → **Dot access**, enters the name and code and confirms the pairing. Verify
+   the code in the conversation where you requested it. Codes expire in 15 minutes.
+2. Have the Dot choose **Check connection**. The same browser can now submit
+   for up to 180 days. Revoke it under **Dot access** at any time. Re-pair after
+   expiration or loss of the browser cookie. Never share cookies, credentials or
+   owner sign-in access. Pair each browser separately.
+3. On the existing schedule, check only authorized sources. Deduplicate across
+   inboxes and use **Batch format** on the receipt page. Put the batch directly
+   in **Batch JSON**, choose **Submit for approval**, and report the confirmed
+   counts, gaps and approvals link. No email sending or spreadsheet access.
+   For empty weeks, just report coverage. Report an unavailable browser or a
+   blocked inbox explicitly. A schedule must have access to the paired browser.
+4. In **Approvals**, open each item or its evidence. **Select new** leaves
+   ledger matches out. Approve or dismiss a selection and confirm. Remaining
+   entries stay pending. For new proof of payment on an existing invoice,
+   update the original via **Ledger → Details → Edit**, then dismiss the match.
+   Resolve a reconciliation task only after checking its evidence.
 
-The Dot workflow stages proposals for review. It does not depend on a scheduled
-task having browser access or on a Dot having production credentials.
-Use the record format below for future jobs. Check the active job separately
-before a cutover. A previously scheduled spreadsheet update cannot change D1.
+The [owner submission form](https://admin.quietatlas.io/expenses/#submit)
+also sends drafts to review in an existing admin session. **Import from Dot**
+is a separate manual fallback. It skips ledger matches and writes directly
+after a preview and **Save batch**. Keep Dots on the paired submission site.
+
+## Access and delivery
+
+The receipts Worker has separate assets, an edge rate limit and a private
+service binding to the console's [ExpenseInbox](worker/connections.ts).
+Its public landing page serves no financial data. A browser requests a random
+host-only Secure, HttpOnly, SameSite=Strict cookie. Its pairing code is a
+timestamp and a one-way fingerprint. Only the owner can authorize that
+fingerprint using the console's protected API. The receipts Worker has no
+database binding. Its service can check connection state and submit drafts.
+It cannot read the ledger, list pending items, approve, dismiss, edit or resolve.
+The owner-only Access policy for the entire admin hostname remains in force.
+
+The [queue](worker/proposals.ts) stores pending payloads separately from ledger
+entries. It enforces unique pending keys, 500 entries, 4 MiB of pending payloads
+and 100 submissions per actor per rolling day. Repeated requests with the same
+retry key and content return the previous result. Only a confirmed owner
+decision can promote selected IDs. An atomic D1 batch records the decision,
+adds approved rows, then clears the decided payloads. Stale decisions and
+conflicts roll back. Reload to review concurrent changes. Never use memory
+notes as a mailbox for receipts or credentials.
 
 ## Batch contract
 
@@ -55,8 +85,12 @@ A minimal synthetic example follows.
 ```
 
 The [parser](shared/expenses.ts) defines field names, allowed classifications,
-payment states, evidence hosts and money conversion. The [Dot dialog](src/modules/expenses/Import.tsx)
-contains the full instructions. Keep the two in sync. A vendor and receipt ID
+payment states, evidence hosts and money conversion. The [shared instructions](shared/batch.ts)
+appear on both sites. Keep the two in sync. Use a direct HTTPS message URL in
+`evidence` on an expense or a task. Fastmail mail paths, Gmail, Outlook,
+Proton Mail, Drive and Docs are supported. Omit private access parameters and
+signed attachment URLs. For another provider, describe how to find the message
+in `notes` or `action` and leave `evidence` blank. A vendor and receipt ID
 identify one expense. If the ID is missing, the fallback uses vendor, date,
 currency, gross and item. An open task matches by merchant and missing evidence.
 Review possible collisions before treating similar purchases as independent.
@@ -79,3 +113,8 @@ Review possible collisions before treating similar purchases as independent.
 - Follow [release checks](README.md#verify-before-publishing). Use only synthetic
   fixtures in local Miniflare and browser tests. Verify owner-only totals and
   the signed-out Access redirects in production without creating fake records.
+- Publish the console first so the named service exists. Run
+  `npx wrangler deploy --config wrangler.receipts.jsonc` in the same verified
+  account after the build. Verify the unpaired receipt page, the owner's
+  approvals and pairing screens, and the active releases. To retire intake,
+  remove its route before removing the console service. Preserve pending drafts.

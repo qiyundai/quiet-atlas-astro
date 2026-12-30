@@ -4,13 +4,18 @@ import { mkdir } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 let parseLedger;
+let parseChange;
+let parseStoredExpense;
+let parseStoredTask;
+let evidenceLink;
 before(async () => {
   await mkdir('.test-build', { recursive: true });
   await build({
     entryPoints: ['shared/expenses.ts'], outfile: '.test-build/expense-data.mjs',
     bundle: true, format: 'esm', platform: 'node', target: 'es2022'
   });
-  ({ parseLedger } = await import('../.test-build/expense-data.mjs'));
+  ({ parseLedger, parseChange, parseStoredExpense, parseStoredTask, evidenceLink } =
+    await import('../.test-build/expense-data.mjs'));
 });
 
 function fixture() {
@@ -96,6 +101,63 @@ test('Invalid fields report only tab, row and expected field name', () => {
   assert.equal(parseLedger(input).reconciliation[0].evidence, input.reconciliation[2][4]);
   input.reconciliation[2][4] = 'https://example.org/';
   assert.throws(() => parseLedger(input), { message: 'Invalid To reconcile row 3 field Evidence' });
+});
+
+test('Direct evidence links keep the message, mailbox query and fragment through review and storage', () => {
+  const expense = {
+    date: '2028-02-27', vendor: 'Example Inc', item: 'Widget', category: 'Equipment',
+    classification: 'Review purpose', status: 'Invoice only', currency: 'USD'
+  };
+  const task = { priority: 'High', merchant: 'Example Inc', missing: 'Proof of payment' };
+  for (const [source, evidence] of [
+    ['Fastmail', 'https://app.fastmail.com/mail/All%20mail/example?u=demo#message'],
+    ['Fastmail', 'https://app.beta.fastmail.com/mail/Inbox/thread:example'],
+    ['Fastmail', 'https://www.fastmail.com/mail/Inbox/example'],
+    ['Gmail', 'https://mail.google.com/mail/u/0/#all/example'],
+    ['Outlook', 'https://outlook.office.com/mail/inbox/id/example'],
+    ['Outlook', 'https://outlook.office365.com/owa/?ItemID=example%3D&viewmodel=ReadMessageItem'],
+    ['Outlook', 'https://outlook.live.com/mail/0/inbox/id/example'],
+    ['Proton Mail', 'https://mail.proton.me/u/0/inbox/example'],
+    ['Google Drive', 'https://drive.google.com/file/d/example'],
+    ['Google Docs', 'https://docs.google.com/document/d/example']
+  ]) {
+    assert.deepEqual(evidenceLink(evidence), { href: evidence, source });
+    const batch = parseChange({ action: 'add', expenses: [{ ...expense, evidence }], reconciliation: [{ ...task, evidence }] });
+    assert.equal(parseStoredExpense(batch.expenses[0]).evidence, evidence);
+    assert.equal(parseStoredTask(batch.reconciliation[0]).evidence, evidence);
+    assert.equal(parseChange({ action: 'edit', row: 1, revision: 1, expense: { ...expense, evidence } }).expense.evidence, evidence);
+  }
+  const description = 'Paper receipt in vendor folder';
+  const manual = parseChange({
+    action: 'add', expenses: [{ ...expense, notes: description }], reconciliation: [{ ...task, action: description }]
+  });
+  assert.equal(manual.expenses[0].notes, description);
+  assert.equal(manual.reconciliation[0].action, description);
+  assert.equal(manual.expenses[0].evidence, '');
+  assert.equal(manual.reconciliation[0].evidence, '');
+});
+
+test('Untrusted evidence never becomes a clickable link or appears in validation feedback', () => {
+  for (const evidence of [
+    'http://app.fastmail.com/mail/Inbox/example',
+    'https://app.fastmail.com.example.com/mail/Inbox/example',
+    'https://arbitrary.fastmail.com/mail/Inbox/example',
+    'https://app.fastmail.com@other.example/mail/Inbox/example',
+    'https://user:private@app.fastmail.com/mail/Inbox/example',
+    'https://app.fastmail.com:8443/mail/Inbox/example',
+    'https://app.fastmail.com/login/',
+    'https://www.fastmail.com/mail/../example',
+    'https://app.fastmail.com/mail/Inbox/example?%74oken=private',
+    'https://app.fastmail.com/mail/Inbox/example#access_token=private',
+    'https://app.fastmail.com/mail/Inbox/example?redirect=https%3A%2F%2Fother.example',
+    'https://app.fastmail.com/mail/Inbox/' + 'é'.repeat(1000),
+    'javascript:alert(1)'
+  ]) {
+    assert.equal(evidenceLink(evidence), undefined);
+    const task = { priority: 'Medium', merchant: 'Example', missing: 'Receipt', evidence };
+    assert.throws(() => parseChange({ action: 'add', reconciliation: [task] }), error =>
+      error.message.includes('direct HTTPS evidence link') && !error.message.includes(evidence));
+  }
 });
 
 test('The importer requires a UTC sync timestamp and exact headers in each tab', () => {

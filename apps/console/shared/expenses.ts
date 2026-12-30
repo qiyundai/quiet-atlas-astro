@@ -2,7 +2,24 @@ export const maxTableRows = 25_000;
 const maxCellLength = 4_096;
 const centsPerUnit = 100;
 const maxCents = Math.floor(Number.MAX_SAFE_INTEGER / maxTableRows);
-const evidenceHosts = new Set(['mail.google.com', 'drive.google.com', 'docs.google.com']);
+
+const fastmail = { source: 'Fastmail', path: /^\/mail(?:\/|$)/i };
+const outlook = { source: 'Outlook', path: /^\/(?:mail|owa)(?:\/|$)/i };
+const sensitiveParameter = /[?&#](?:(?:access_|id_|refresh_)?token|api_?key|password|signature|redirect(?:_uri)?|continue)=/i;
+const evidenceHosts = new Map<string, { source: string; path?: RegExp }>([
+  ['mail.google.com', { source: 'Gmail' }],
+  ['drive.google.com', { source: 'Google Drive' }],
+  ['docs.google.com', { source: 'Google Docs' }],
+  ['app.fastmail.com', fastmail],
+  ['app.beta.fastmail.com', fastmail],
+  ['www.fastmail.com', fastmail],
+  ['betaapp.fastmail.com', fastmail],
+  ['beta.fastmail.com', fastmail],
+  ['outlook.office.com', outlook],
+  ['outlook.office365.com', outlook],
+  ['outlook.live.com', outlook],
+  ['mail.proton.me', { source: 'Proton Mail' }]
+]);
 
 export interface LedgerInput {
   syncedAt: string;
@@ -52,17 +69,22 @@ function money(value: unknown) {
   return cents;
 }
 
-function evidence(value: unknown) {
+export function evidenceLink(value: unknown) {
   const link = text(value);
-  if (!link) return link;
-  if (!/^https:\/\/[^\s\\]+$/i.test(link)) return undefined;
+  if (!link || !/^https:\/\/[a-z0-9.-]+(?::443)?(?:[/?#]|$)/i.test(link) || /[\s\\\p{Cc}]/u.test(link)) return undefined;
   try {
     const url = new URL(link);
-    if (url.username || url.password || url.port || !evidenceHosts.has(url.hostname)) return undefined;
-    return url.href;
+    const host = evidenceHosts.get(url.hostname);
+    if (!host || (host.path && !host.path.test(url.pathname)) || url.href.length > maxCellLength) return undefined;
+    if (sensitiveParameter.test(decodeURIComponent(url.search + url.hash))) return undefined;
+    return { href: url.href, source: host.source };
   } catch {
     return undefined;
   }
+}
+
+function evidence(value: unknown) {
+  return blank(value) ? '' : evidenceLink(value)?.href;
 }
 
 type Columns = Record<string, [string, (value: unknown) => string | number | null | undefined]>;
@@ -179,6 +201,8 @@ function values<T extends Columns>(input: unknown, columns: T, stored = false): 
   const data = record(input, Object.keys(columns));
   const pairs = Object.entries(columns).map(([key, [header, parse]]) => {
     const value = stored && parse === money ? storedCents(data[key]) : parse(data[key]);
+    if (value === undefined && parse === evidence)
+      throw Error('Use a direct HTTPS evidence link from Fastmail, Gmail, Outlook, Proton Mail, Google Drive or Docs. Otherwise leave it blank and describe the source in notes or next action.');
     if (value === undefined) throw Error('Check ' + header + '.');
     return [key, value];
   });

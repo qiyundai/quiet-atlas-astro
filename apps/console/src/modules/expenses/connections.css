@@ -1,0 +1,25 @@
+.dot-connections {
+  width: min(calc(100% - var(--space-6)), calc(var(--dialog-width) + var(--input-min)));
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.dot-connections::backdrop { background: var(--scrim); }
+.dot-connections + .confirm-dialog { overflow-wrap: anywhere; }
+.dot-connections[open], .dot-connections section, .dot-connections label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.dot-connections label { gap: var(--space-1); }
+.dot-connections section {
+  padding-top: var(--space-4);
+  border-top: var(--rule) solid var(--line);
+}
+.dot-connections textarea { font-family: var(--mono); resize: vertical; }
+.dot-connections ul { margin: 0; padding: 0; }
+.dot-connections li + li {
+  margin-top: var(--space-3);
+  border-top: var(--rule) solid var(--line);
+  padding-top: var(--space-3);
+}
+.dot-connections .toolbar { justify-content: end; }

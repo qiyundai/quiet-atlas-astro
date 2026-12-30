@@ -1,10 +1,9 @@
 import type { ConsoleActor } from '../shared/contracts';
 import {
-  expenseKey, maxChangeBytes, maxTableRows as maxRows, parseChange, parseStoredExpense, parseStoredTask, type Change, type Ledger
+  expenseKey, maxTableRows as maxRows, parseChange, parseStoredExpense, parseStoredTask, type Change, type Ledger
 } from '../shared/expenses';
-import { boundedJson } from './services';
-
-const retryIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+import { changeDigest, expenseRequest, failure } from './expense-request';
+import { readProposals, writeProposals } from './proposals';
 
 interface StoredRow {
   id: number;
@@ -31,12 +30,6 @@ async function readLedger(db: D1Database): Promise<Ledger> {
     expenses: records(expenses.results, parseStoredExpense),
     reconciliation: records(tasks.results, parseStoredTask)
   };
-}
-
-async function changeDigest(change: Change) {
-  const data = new TextEncoder().encode(JSON.stringify(change));
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function statements(db: D1Database, actor: ConsoleActor, key: string, digest: string, change: Change) {
@@ -66,10 +59,6 @@ function statements(db: D1Database, actor: ConsoleActor, key: string, digest: st
   return [entry, update];
 }
 
-function failure(status: number, error: string) {
-  return Response.json({ error }, { status });
-}
-
 async function save(db: D1Database, actor: ConsoleActor, key: string, change: Change) {
   const digest = await changeDigest(change);
   try {
@@ -87,18 +76,10 @@ async function save(db: D1Database, actor: ConsoleActor, key: string, change: Ch
   return Response.json({ ok: true });
 }
 
-async function writeLedger(request: Request, db: D1Database, actor: ConsoleActor, origin: string) {
-  const site = request.headers.get('Sec-Fetch-Site');
-  if (request.headers.get('Origin') !== origin || (site && site !== 'same-origin')) return failure(403, 'same_origin_required');
-  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    return failure(415, 'json_required');
-  }
-  const key = request.headers.get('Idempotency-Key')?.toLowerCase();
-  if (!key || !retryIdPattern.test(key)) return failure(400, 'retry_key_required');
-  if (Number(request.headers.get('Content-Length')) > maxChangeBytes) return failure(413, 'command_too_large');
+async function writeLedger(db: D1Database, actor: ConsoleActor, key: string, body: unknown) {
   let change: Change;
   try {
-    change = parseChange(await boundedJson(new Response(request.body), maxChangeBytes));
+    change = parseChange(body);
   } catch {
     return failure(400, 'invalid_change');
   }
@@ -107,14 +88,22 @@ async function writeLedger(request: Request, db: D1Database, actor: ConsoleActor
 
 export async function expensesApi(request: Request, env: Cloudflare.Env, actor: ConsoleActor): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== '/api/expenses') return null;
+  const proposals = url.pathname === '/api/expenses/proposals';
+  if (url.pathname !== '/api/expenses' && !proposals) return null;
   if (url.search) return failure(400, 'invalid_query');
   if (request.method !== 'GET' && request.method !== 'POST') {
     return new Response(null, { status: 405, headers: { Allow: 'GET, POST' } });
   }
   try {
     if (env.ENVIRONMENT !== 'production' || !env.EXPENSES) throw Error();
-    if (request.method === 'POST') return await writeLedger(request, env.EXPENSES, actor, url.origin);
+    if (request.method === 'POST') {
+      const command = await expenseRequest(request);
+      if (command instanceof Response) return command;
+      const { key, body } = command;
+      if (proposals) return await writeProposals(env.EXPENSES, actor, key, body);
+      return await writeLedger(env.EXPENSES, actor, key, body);
+    }
+    if (proposals) return Response.json(await readProposals(env.EXPENSES));
     return Response.json(await readLedger(env.EXPENSES));
   } catch {
     return failure(503, 'expenses_unavailable');

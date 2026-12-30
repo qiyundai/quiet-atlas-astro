@@ -44,7 +44,7 @@ The browser tests provide synthetic data for populated, empty and failed states.
 | Nomadic Hearth | Planned | Reserved route with no probe |
 | Infrastructure | ACCOUNT_REPORTS | Sampled usage, account-wide Cloudflare relay traffic and cost estimates |
 | Activity | Registered game audit feeds | Latest 100 recorded actions and rejections per game |
-| [Expenses](EXPENSES.md) | Private EXPENSES D1 database | Paid charges, original currency, evidence, import review and reconciliation |
+| [Expenses](EXPENSES.md) | Private EXPENSES D1 database | Paid charges, evidence, draft approvals, browser pairing and reconciliation |
 
 Overview reads bounded status checks and independent game snapshots on entry
 and on refresh. A reachable endpoint only establishes that the probe succeeded.

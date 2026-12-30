@@ -141,8 +141,9 @@ export function Editor({ entry, task = false, onClose, save }: EditorProps) {
         <fieldset className="expense-fields" disabled={busy}>
           {task ? <TaskFields /> : <ExpenseFields entry={entry} />}
           <label className="field-wide">Evidence URL
-            <input type="url" name="evidence" defaultValue={entry?.evidence} placeholder="Gmail receipt link" />
+            <input type="url" name="evidence" defaultValue={entry?.evidence} placeholder="Fastmail, Gmail or other receipt link" />
           </label>
+          <p className="caption">No direct link? Describe the source in {task ? 'Next action' : 'Notes'}.</p>
         </fieldset>
         <footer className="stack">
           {error && <p className="notice" role="alert">{error}</p>}

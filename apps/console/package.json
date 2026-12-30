@@ -8,12 +8,12 @@
   },
   "scripts": {
     "dev": "npm run build && wrangler dev --env local --port 8810",
-    "build": "astro build && node tools/build-csp.mjs",
+    "build": "astro build && node tools/build-csp.mjs && node tools/build-receipts.mjs",
     "types": "wrangler types --strict-vars false",
     "check": "tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
     "test:browser": "playwright test",
-    "validate": "npm run types && npm test && npm run check && wrangler deploy --dry-run --env=",
+    "validate": "npm run types && npm test && npm run check && wrangler deploy --dry-run --env= && wrangler deploy --dry-run --config wrangler.receipts.jsonc",
     "predeploy": "node tools/check-deploy.mjs",
     "deploy": "npm run validate && node tools/deploy.mjs"
   },

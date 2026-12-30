@@ -14,6 +14,7 @@
   border-color: var(--line);
   color: var(--ink);
 }
+.expense-switch .pending-count { color: var(--accent-hover); }
 .expense-metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding-bottom: var(--gap);
@@ -99,6 +100,9 @@
   .expense-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 48rem) {
+  .expense-switch { width: 100%; }
+  .expense-switch button { flex: 1 1 0; padding-inline: var(--space-1); gap: var(--space-1); flex-wrap: wrap; }
+  .expense-controls .toolbar:not(.expense-switch) { gap: var(--space-2); }
   .expense-search { flex-basis: 100%; }
   .expense-search input { width: 100%; }
   .expense-search select { flex: 1 1 var(--metric-min); }

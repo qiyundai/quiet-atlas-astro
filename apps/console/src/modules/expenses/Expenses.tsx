@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { parseChange, maxChangeBytes, type Expense, type Ledger, type Reconciliation } from '../../../shared/expenses';
-import { readJson, READ_TIMEOUT_MS } from '../../lib/read';
+import { parseChange, type Expense, type Ledger, type Reconciliation } from '../../../shared/expenses';
+import type { Proposal } from '../../../shared/proposals';
+import { readJson } from '../../lib/read';
+import { expenseWriter, proposalsPath } from './request';
+import { Approvals } from './Approvals';
+import { Submit } from './Submit';
+import { Connections } from './Connections';
 import { Timestamp } from '../Report';
 import { Confirm } from '../Confirm';
 import { Editor } from './Editor';
@@ -52,7 +57,7 @@ function Spending({ data, onEdit }: { data: Ledger; onEdit: (entry: Expense) => 
     setCategory(label);
   }
 
-  if (!years.length) return <p className="panel">Add the first expense to the source sheet to begin tracking.</p>;
+  if (!years.length) return <p className="panel">Add an expense or approve a submission to begin tracking.</p>;
   return (
     <>
       <section className="panel stack expense-panel" aria-labelledby="spending-heading">
@@ -121,15 +126,18 @@ function searchText(row: Expense) {
 
 type Dialog = 'expense' | 'task' | 'import' | { edit: Expense } | { resolve: Reconciliation };
 
-function Dashboard({ data, reload, saved, reconcile, setReconcile }: {
+function Dashboard({ data, reload, saved, view, pending }: {
   data: Ledger;
   reload: (saved: boolean) => void;
   saved: boolean;
-  reconcile: boolean;
-  setReconcile: (active: boolean) => void;
+  view: string;
+  pending: Proposal[] | null | undefined;
 }) {
+  const reconcile = view === '#reconcile';
+  const connecting = view.startsWith('#connect=');
+  const approving = view === '#approvals' || connecting;
   const [dialog, setDialog] = useState<Dialog>();
-  const lastRequest = useRef<{ body: string; key: string } | null>(null);
+  const write = useRef(expenseWriter()).current;
   const resolve = typeof dialog === 'object' && 'resolve' in dialog ? dialog.resolve : undefined;
   const entry = typeof dialog === 'object' && 'edit' in dialog ? dialog.edit : undefined;
 
@@ -139,20 +147,13 @@ function Dashboard({ data, reload, saved, reconcile, setReconcile }: {
 
   async function save(change: unknown) {
     parseChange(change);
-    const body = JSON.stringify(change);
-    if (new TextEncoder().encode(body).length > maxChangeBytes) throw Error('Split these entries into smaller batches.');
-    if (lastRequest.current?.body !== body) lastRequest.current = { body, key: crypto.randomUUID() };
-    const response = await fetch('/api/expenses', {
-      method: 'POST', body, mode: 'same-origin', cache: 'no-store', redirect: 'error',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': lastRequest.current.key },
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS)
-    }).catch(() => { throw Error('Could not confirm the save. Retry to check it safely.'); });
-    if (response.status === 409) throw Error('This entry already exists or changed. Reload before editing it.');
-    const result = response.ok && response.headers.get('content-type')?.includes('application/json')
-      ? await response.json().catch(() => null) : null;
-    if (!result || typeof result !== 'object' || !('ok' in result) || result.ok !== true)
-      throw Error('Could not confirm the save. Check your owner session and retry.');
+    await write('/api/expenses', change);
     close();
+    reload(true);
+  }
+
+  async function decide(action: 'approve' | 'dismiss', ids: number[]) {
+    await write(proposalsPath, { action, ids });
     reload(true);
   }
 
@@ -160,21 +161,32 @@ function Dashboard({ data, reload, saved, reconcile, setReconcile }: {
     <>
       <div className="section-heading expense-controls">
         <div className="toolbar expense-switch" role="group" aria-label="Expense views">
-          <button type="button" aria-pressed={!reconcile} onClick={() => setReconcile(false)}>Ledger</button>
-          <button type="button" aria-pressed={reconcile} onClick={() => setReconcile(true)}>
+          <button type="button" aria-pressed={!reconcile && !approving} onClick={() => location.hash = 'ledger'}>Ledger</button>
+          <button type="button" aria-pressed={approving} onClick={() => location.hash = 'approvals'}>
+            Approvals{pending && <span className={pending.length ? 'pending-count' : ''}> ({pending.length})</span>}
+          </button>
+          <button type="button" aria-pressed={reconcile} onClick={() => location.hash = 'reconcile'}>
             To reconcile ({data.reconciliation.length})
           </button>
         </div>
         <div className="toolbar">
           <button type="button" onClick={() => reload(false)}>Reload</button>
+          {approving ? <>
+            <a className="button" href="#submit">Submit for review</a>
+            <button type="button" className="primary" onClick={() => location.hash = 'connect='}>Dot access</button>
+          </> : <>
           <button type="button" onClick={() => setDialog('import')}>Import from Dot</button>
           <button type="button" className="primary" onClick={() => setDialog(reconcile ? 'task' : 'expense')}>
             {reconcile ? 'Add task' : 'Add expense'}
           </button>
+          </>}
         </div>
       </div>
       {saved && <p role="status" className="badge positive">Changes saved.</p>}
-      {reconcile ? (
+      {approving ? pending === null ? <p role="alert" className="notice">Approvals are unavailable. Reload to try again.</p>
+        : pending ? <Approvals pending={pending} ledger={data} decide={decide} />
+        : <p role="status">Loading approvals…</p>
+      : reconcile ? (
         <section className="panel stack">
           <div>
             <h2>To reconcile</h2>
@@ -191,6 +203,7 @@ function Dashboard({ data, reload, saved, reconcile, setReconcile }: {
         <Editor entry={entry} task={dialog === 'task'} save={save} onClose={close} />
       )}
       {dialog === 'import' && <Import data={data} save={save} onClose={close} />}
+      {connecting && <Connections key={view} code={view.slice('#connect='.length)} onClose={() => location.replace('#approvals')} />}
       {resolve && <Confirm open title="Resolve this task?" variant="primary"
         message={resolve.merchant + ' · ' + resolve.missing + '. This closes the task and leaves expense amounts unchanged.'}
         confirmLabel="Resolve task" onCancel={close}
@@ -199,14 +212,18 @@ function Dashboard({ data, reload, saved, reconcile, setReconcile }: {
   );
 }
 
-export default function Expenses() {
+function LedgerView({ view }: { view: string }) {
   const [attempt, setAttempt] = useState(0);
-  const [reconcile, setReconcile] = useState(false);
+  const [pending, setPending] = useState<Proposal[] | null>();
   const [data, setData] = useState<Ledger>();
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    void readJson<{ pending: Proposal[] }>(proposalsPath, controller.signal).then(result => {
+      if (!Array.isArray(result.pending)) throw Error();
+      if (!controller.signal.aborted) setPending(result.pending);
+    }).catch(() => { if (!controller.signal.aborted) setPending(null); });
     void readJson<Ledger>('/api/expenses', controller.signal).then(result => {
       if (result.schemaVersion !== 1 || !Array.isArray(result.expenses) || !Array.isArray(result.reconciliation)) throw Error();
       if (!controller.signal.aborted) setData(result);
@@ -217,12 +234,23 @@ export default function Expenses() {
     setSaved(didSave);
     setFailed(false);
     setData(undefined);
+    setPending(undefined);
     setAttempt(value => value + 1);
   }
   if (failed) return <section className="panel section-heading">
     <p role="alert">{saved && 'Changes saved. '}The ledger is unavailable. Check your owner session and the ledger connection.</p>
     <button type="button" onClick={() => reload(false)}>Try again</button>
   </section>;
-  return data ? <Dashboard data={data} reload={reload} saved={saved} reconcile={reconcile} setReconcile={setReconcile} />
+  return data ? <Dashboard data={data} reload={reload} saved={saved} view={view} pending={pending} />
     : <p role="status">Loading expenses…</p>;
+}
+
+export default function Expenses() {
+  const [view, setView] = useState(location.hash);
+  useEffect(() => {
+    const navigate = () => setView(location.hash);
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  return view === '#submit' ? <Submit /> : <LedgerView view={view} />;
 }

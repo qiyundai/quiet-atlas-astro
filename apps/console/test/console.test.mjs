@@ -13,7 +13,7 @@ const env = { ENVIRONMENT: 'production', ACCESS_TEAM_DOMAIN: 'console-test.cloud
 before(async () => {
   await mkdir('.test-build', { recursive: true });
   await Promise.all([
-    build({ entryPoints: ['worker/index.ts'], outfile: '.test-build/worker.mjs', bundle: true, format: 'esm', platform: 'browser', target: 'es2022' }),
+    build({ entryPoints: ['worker/index.ts'], outfile: '.test-build/worker.mjs', bundle: true, format: 'esm', platform: 'browser', target: 'es2022', external: ['cloudflare:workers'] }),
     build({ entryPoints: ['worker/auth.ts'], outfile: '.test-build/auth.mjs', bundle: true, format: 'esm', platform: 'node', target: 'es2022' }),
     build({ entryPoints: ['worker/services.ts'], outfile: '.test-build/services.mjs', bundle: true, format: 'esm', platform: 'node', target: 'es2022' }),
     build({ entryPoints: ['worker/website.ts'], outfile: '.test-build/website.mjs', bundle: true, format: 'esm', platform: 'node', target: 'es2022' })
@@ -325,6 +325,8 @@ test('verified owners cannot use retired Darts monitoring or admission routes', 
 });
 
 const expensesUrl = 'https://console.test/api/expenses';
+const proposalsUrl = expensesUrl + '/proposals';
+const connectionsUrl = expensesUrl + '/connections';
 const sampleExpense = {
   date: '2026-04-02', vendor: 'Sample', item: 'Demo', category: 'Equipment', status: 'Paid receipt',
   classification: 'Business-specific', currency: 'CAD', gross: 14.50, cad: 14.50, receiptId: 'EX-1'
@@ -334,28 +336,34 @@ const sampleChange = {
   reconciliation: [{ priority: 'High', merchant: 'Sample', missing: 'Evidence' }]
 };
 
-async function ledgerRuntime(bindings = env) {
-  const mf = runtime(bindings, {}, [], undefined, ['EXPENSES']);
+async function ledgerRuntime(bindings = env, extraWorkers = []) {
+  const mf = runtime(bindings, {}, extraWorkers, undefined, ['EXPENSES']);
   const db = await mf.getD1Database('EXPENSES', 'console-test');
-  const migration = await readFile('migrations/expenses/0001_ledger.sql', 'utf8');
-  const sql = migration.split(';').map(s => s.trim()).filter(Boolean);
-  await db.batch(sql.map(statement => db.prepare(statement)));
+  for (const file of (await readdir('migrations/expenses')).filter(name => name.endsWith('.sql')).sort()) {
+    const migration = await readFile('migrations/expenses/' + file, 'utf8');
+    const sql = migration.split(';').map(s => s.trim()).filter(Boolean);
+    await db.batch(sql.map(statement => db.prepare(statement)));
+  }
   const headers = { 'Cf-Access-Jwt-Assertion': await token() };
   const read = () => mf.dispatchFetch(expensesUrl, { headers });
-  const write = (change, key = crypto.randomUUID(), extraHeaders = {}) => mf.dispatchFetch(expensesUrl, {
+  const pending = () => mf.dispatchFetch(proposalsUrl, { headers });
+  const post = url => (change, key = crypto.randomUUID(), extraHeaders = {}) => mf.dispatchFetch(url, {
     method: 'POST',
     headers: { ...headers, Origin: 'https://console.test', 'Content-Type': 'application/json',
       'Idempotency-Key': key, ...extraHeaders },
     body: JSON.stringify(change)
   });
-  return { db, mf, headers, read, write };
+  return { db, mf, headers, read, pending, write: post(expensesUrl), propose: post(proposalsUrl), manage: post(connectionsUrl) };
 }
 
 test('Expenses requires owner access, exact origin, JSON and an idempotency key, and stays offline locally', async () => {
-  const { mf, headers, read, write } = await ledgerRuntime();
+  const { mf, headers, read, write, propose } = await ledgerRuntime();
   const outsider = { 'Cf-Access-Jwt-Assertion': await token({ email: 'other@example.com' }) };
   assert.equal((await mf.dispatchFetch(expensesUrl)).status, 401);
   assert.equal((await mf.dispatchFetch(expensesUrl, { headers: outsider })).status, 403);
+  assert.equal((await mf.dispatchFetch(proposalsUrl)).status, 401);
+  assert.equal((await mf.dispatchFetch(proposalsUrl, { headers: outsider })).status, 403);
+  assert.equal((await mf.dispatchFetch(proposalsUrl + '?owner=true', { headers })).status, 400);
   assert.equal((await mf.dispatchFetch(expensesUrl + '?user=other', { headers })).status, 400);
   const removed = await mf.dispatchFetch(expensesUrl, { method: 'DELETE', headers });
   assert.equal(removed.status, 405);
@@ -366,6 +374,7 @@ test('Expenses requires owner access, exact origin, JSON and an idempotency key,
     [{ 'Idempotency-Key': '' }, 400], [{ 'Idempotency-Key': 'invalid' }, 400]
   ]) {
     assert.equal((await write(sampleChange, undefined, extra)).status, status);
+    assert.equal((await propose({ ...sampleChange, action: 'submit' }, undefined, extra)).status, status);
   }
   assert.equal((await write({ action: 'delete', row: 1 })).status, 400);
   assert.equal((await write({ ...sampleChange, expenses: [{ ...sampleExpense, gross: 'bad' }] })).status, 400);
@@ -374,6 +383,7 @@ test('Expenses requires owner access, exact origin, JSON and an idempotency key,
   assert.deepEqual((await (await read()).json()).expenses, []);
   const local = await ledgerRuntime({ ...env, ENVIRONMENT: 'local', ACCESS_AUD: '' });
   const unavailable = await local.mf.dispatchFetch('http://localhost/api/expenses');
+  assert.equal((await local.mf.dispatchFetch('http://localhost/api/expenses/proposals')).status, 503);
   assert.equal(unavailable.status, 503);
   assert.deepEqual(await unavailable.json(), { error: 'expenses_unavailable' });
   assert.equal((await runtime().dispatchFetch(expensesUrl, { headers })).status, 503);
@@ -432,6 +442,253 @@ test('Ledger retries, duplicate receipts and concurrent changes preserve atomic 
   const unavailable = await read();
   assert.equal(unavailable.status, 503);
   assert.deepEqual(await unavailable.json(), { error: 'expenses_unavailable' });
+});
+
+const sampleSubmission = {
+  ...sampleChange, action: 'submit',
+  expenses: [{ ...sampleExpense, evidence: 'https://app.fastmail.com/mail/Inbox/message-test?u=example' }]
+};
+
+test('Submissions stage private proposals, record the actor, deduplicate retries and leave totals alone', async () => {
+  const { db, read, pending, propose, write } = await ledgerRuntime();
+  const key = crypto.randomUUID();
+  const receipt = { ok: true, staged: 2, skipped: 0 };
+  assert.equal((await write(sampleSubmission)).status, 400);
+  assert.equal((await propose(sampleChange)).status, 400);
+  assert.equal((await propose({ ...sampleSubmission, actor: 'Cel' })).status, 400);
+  assert.equal((await propose({ ...sampleSubmission, source: 'Cel' })).status, 400);
+  const invalid = await propose({ ...sampleSubmission, expenses: [{ ...sampleExpense, evidence: 'https://bad.example/private' }] });
+  assert.equal(invalid.status, 400);
+  const problem = await invalid.json();
+  assert.equal(problem.error, 'invalid_batch');
+  assert.match(problem.message, /^Expense 1\. .*Fastmail/);
+  assert.doesNotMatch(problem.message, /bad\.example/);
+  const simultaneous = await Promise.all([propose(sampleSubmission, key), propose(sampleSubmission, key)]);
+  for (const result of simultaneous) assert.deepEqual(await result.json(), receipt);
+  assert.equal((await propose({ action: 'submit', expenses: [sampleExpense] }, key)).status, 409);
+  const staged = await pending();
+  assert.equal(staged.headers.get('Cache-Control'), 'private, no-store');
+  const { pending: rows } = await staged.json();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].batch, rows[1].batch);
+  assert.equal(rows[0].source, 'Owner browser');
+  assert.equal(rows[0].kind, 'expense');
+  assert.equal(rows[0].data.cad, 1450);
+  assert.equal(rows[0].data.evidence, sampleSubmission.expenses[0].evidence);
+  assert.equal(rows[1].kind, 'task');
+  assert.equal(rows[1].data.priority, 'High');
+  assert.doesNotMatch(JSON.stringify(rows), /verified-owner|digest|dedupe|retry_key/);
+  assert.ok(Number.isFinite(Date.parse(rows[0].submittedAt)));
+  const duplicate = { action: 'submit', expenses: [{ ...sampleExpense, vendor: ' SAMPLE ', receiptId: 'ex-1' },
+    { ...sampleExpense, receiptId: 'EX-2' }], reconciliation: [{ priority: 'Low', merchant: 'sample', missing: ' EVIDENCE' }] };
+  assert.deepEqual(await (await propose(duplicate)).json(), { ok: true, staged: 1, skipped: 2 });
+  assert.deepEqual(await (await propose(sampleSubmission)).json(), { ok: true, staged: 0, skipped: 2 });
+  const queue = await (await pending()).json();
+  assert.equal(queue.pending.length, 3);
+  assert.equal(queue.pending[0].data.receiptId, 'EX-2');
+  const ledger = await (await read()).json();
+  assert.deepEqual(ledger.expenses, []);
+  assert.deepEqual(ledger.reconciliation, []);
+  assert.equal(await db.prepare('SELECT count(*) FROM expense_changes').first('count(*)'), 0);
+  assert.deepEqual(await db.prepare('SELECT actor, requested, affected FROM proposal_events WHERE id = ?').bind(rows[0].batch).first(),
+    { actor: 'verified-owner', requested: 2, affected: 2 });
+});
+
+test('Owner decisions use stored values, support partial review and abort stale or conflicting selections atomically', async () => {
+  const { db, read, pending, propose, write } = await ledgerRuntime();
+  const key = crypto.randomUUID();
+  await propose(sampleSubmission, key);
+  const { pending: [expense, task] } = await (await pending()).json();
+  const approval = { action: 'approve', ids: [expense.id] };
+  for (const ids of [[], ['1'], [0], [-1], [expense.id, expense.id], [1.5], Array.from({ length: 51 }, (_, i) => i + 1)]) {
+    assert.equal((await propose({ ...approval, ids })).status, 400);
+  }
+  assert.equal((await propose({ ...approval, expenses: [sampleExpense] })).status, 400);
+  assert.equal((await propose({ ...approval, action: 'delete' })).status, 400);
+  assert.equal((await propose(approval, key)).status, 409);
+  assert.equal((await propose({ ...approval, ids: [expense.id, 9999] })).status, 409);
+  assert.deepEqual((await (await read()).json()).expenses, []);
+  const approveKey = crypto.randomUUID();
+  assert.deepEqual(await (await propose(approval, approveKey)).json(), { ok: true });
+  assert.deepEqual(await (await propose(approval, approveKey)).json(), { ok: true });
+  assert.equal((await propose(approval)).status, 409);
+  assert.deepEqual(await (await pending()).json(), { pending: [task] });
+  const confirmed = await (await read()).json();
+  assert.equal(confirmed.expenses.length, 1);
+  assert.equal(confirmed.expenses[0].cad, 1450);
+  assert.equal(confirmed.expenses[0].evidence, sampleSubmission.expenses[0].evidence);
+  assert.deepEqual(confirmed.reconciliation, []);
+  assert.deepEqual(await (await propose(sampleSubmission, key)).json(), { ok: true, staged: 2, skipped: 0 });
+  assert.deepEqual(await (await pending()).json(), { pending: [task] });
+  assert.equal((await propose({ action: 'dismiss', ids: [task.id, expense.id] })).status, 409);
+  const dismissal = { action: 'dismiss', ids: [task.id] };
+  const dismissKey = crypto.randomUUID();
+  assert.equal((await propose(dismissal, dismissKey)).status, 200);
+  assert.equal((await propose(dismissal, dismissKey)).status, 200);
+  assert.match((await db.prepare('SELECT decision FROM expense_proposals WHERE id = ?').bind(task.id).first()).decision, /^[a-f0-9-]+$/);
+  assert.deepEqual(await (await pending()).json(), { pending: [] });
+  assert.deepEqual((await (await read()).json()).reconciliation, []);
+  const { results } = await db.prepare('SELECT actor, action, affected FROM proposal_events ORDER BY rowid').all();
+  assert.deepEqual(results, [
+    { actor: 'verified-owner', action: 'submit', affected: 2 },
+    { actor: 'verified-owner', action: 'approve', affected: 1 },
+    { actor: 'verified-owner', action: 'dismiss', affected: 1 }
+  ]);
+  assert.equal(await db.prepare('SELECT count(*) FROM expense_proposals WHERE payload IS NOT NULL').first('count(*)'), 0);
+  assert.equal(await db.prepare('SELECT count(*) FROM expense_changes c JOIN proposal_events e ON e.id = c.id').first('count(*)'), 1);
+  assert.deepEqual(await (await propose(sampleSubmission)).json(), { ok: true, staged: 2, skipped: 0 });
+  const { pending: duplicates } = await (await pending()).json();
+  assert.equal((await propose({ ...approval, ids: duplicates.map(row => row.id) })).status, 409);
+  assert.equal((await write({ action: 'add', reconciliation: sampleChange.reconciliation })).status, 200);
+  assert.equal((await propose({ ...approval, ids: [duplicates[1].id] })).status, 409);
+  assert.deepEqual(await (await pending()).json(), { pending: duplicates });
+});
+
+test('Simultaneous reviews allow one winner, preserve task evidence and fail closed on invalid stored proposals', async () => {
+  const { db, read, pending, propose } = await ledgerRuntime();
+  await propose(sampleSubmission);
+  const { pending: [expense, task] } = await (await pending()).json();
+  const approve = { action: 'approve', ids: [task.id] };
+  const results = await Promise.all([propose(approve), propose(approve)]);
+  assert.deepEqual(results.map(response => response.status).sort(), [200, 409]);
+  assert.equal((await (await read()).json()).reconciliation.length, 1);
+  await db.prepare('UPDATE expense_proposals SET payload = ? WHERE id = ?').bind('{"secret":"untrusted"}', expense.id).run();
+  const response = await pending();
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'expenses_unavailable' });
+  assert.equal((await propose({ action: 'approve', ids: [expense.id] })).status, 503);
+  assert.deepEqual((await (await read()).json()).expenses, []);
+});
+
+test('A full proposal inbox rolls back submissions and still allows review and retry', async () => {
+  const { db, pending, propose } = await ledgerRuntime();
+  const key = crypto.randomUUID();
+  await propose(sampleSubmission, key);
+  const { pending: [expense] } = await (await pending()).json();
+  await db.prepare(`INSERT INTO expense_proposals (batch, kind, dedupe, payload)
+    SELECT ?, 'task', value, '{}' FROM json_each(?)`).bind(expense.batch, JSON.stringify(Array.from({ length: 498 }, (_, i) => i))).run();
+  const more = { action: 'submit', expenses: [{ ...sampleExpense, receiptId: 'EX-2' }] };
+  const blocked = await propose(more);
+  assert.equal(blocked.status, 429);
+  assert.deepEqual(await blocked.json(), { error: 'queue_full' });
+  assert.equal(await db.prepare('SELECT count(*) FROM proposal_events').first('count(*)'), 1);
+  assert.deepEqual(await (await propose(sampleSubmission, key)).json(), { ok: true, staged: 2, skipped: 0 });
+  assert.equal((await propose({ action: 'dismiss', ids: [expense.id] })).status, 200);
+  assert.equal((await propose(more)).status, 200);
+});
+
+test('Receipt intake uses a private service binding and an owner-paired, revocable, submission-only browser', async () => {
+  const { outputFiles } = await build({
+    entryPoints: ['worker/receipts.ts'], write: false, bundle: true, format: 'esm', platform: 'browser', target: 'es2022'
+  });
+  const { db, mf, headers, manage, read, pending, propose } = await ledgerRuntime(env, [{
+    name: 'receipt-test', script: outputFiles[0].text, modules: true, compatibilityDate: '2026-10-08',
+    routes: ['receipts.quietatlas.io/*'],
+    serviceBindings: {
+      INBOX: { name: 'console-test', entrypoint: 'ExpenseInbox' },
+      ASSETS: async () => new Response(null, { status: 404 })
+    },
+    ratelimits: { LIMIT: { namespace_id: '1', simple: { limit: 60, period: 60 } } }
+  }]);
+  const origin = 'https://receipts.quietatlas.io';
+  const connections = async () => (await mf.dispatchFetch(connectionsUrl, { headers })).json();
+  let cookie = '';
+  const post = (path, extraHeaders = {}, body) => mf.dispatchFetch(origin + path, {
+    method: 'POST', headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin', Cookie: cookie, ...extraHeaders }, body
+  });
+  const setup = (path, extraHeaders, body) => post(path, { 'X-Receipt-Setup': '1', ...extraHeaders }, body);
+  const batch = { expenses: sampleSubmission.expenses, reconciliation: sampleSubmission.reconciliation };
+  const submit = (command = batch, key = crypto.randomUUID(), extraHeaders) => post('/submit',
+    { 'Idempotency-Key': key, 'Content-Type': 'application/json', ...extraHeaders }, JSON.stringify(command));
+  assert.equal((await mf.dispatchFetch(connectionsUrl)).status, 401);
+  assert.deepEqual(await connections(), { connections: [] });
+  assert.equal((await post('/pair')).status, 400);
+  assert.equal((await setup('/pair', {}, 'nonempty')).status, 400);
+  assert.equal((await setup('/pair', { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  assert.equal((await setup('/pair', { Origin: 'https://other.example' })).status, 403);
+  assert.equal((await submit()).status, 403);
+  assert.deepEqual(await (await setup('/status')).json(), { state: 'unpaired' });
+  const pairing = await setup('/pair', { 'Content-Length': '0' });
+  assert.equal(pairing.status, 200);
+  assert.equal(pairing.headers.get('cache-control'), 'private, no-store');
+  assert.equal(pairing.headers.get('referrer-policy'), 'no-referrer');
+  const setCookie = pairing.headers.get('set-cookie');
+  for (const attribute of ['Path=/', 'Secure', 'SameSite=Strict', 'HttpOnly']) assert.ok(setCookie.includes(attribute));
+  assert.doesNotMatch(setCookie, /Domain=/i);
+  cookie = setCookie.split(';')[0];
+  assert.match(cookie, /^__Host-expense-intake=/);
+  const waiting = await pairing.json();
+  assert.equal(waiting.state, 'waiting');
+  assert.match(waiting.code, /^\d{10}-[a-f0-9]{32}$/);
+  assert.deepEqual(await (await setup('/status')).json(), waiting);
+  assert.equal((await submit()).status, 403);
+  const id = crypto.randomUUID();
+  const connect = { action: 'connect', code: waiting.code, name: 'Receipt assistant' };
+  assert.equal((await manage({ ...connect, code: 'invalid' })).status, 400);
+  assert.equal((await manage({ ...connect, code: '1000000000-' + 'a'.repeat(32) })).status, 409);
+  assert.equal((await manage(connect, id, { Origin: origin })).status, 403);
+  assert.equal((await manage(connect, id, { 'Cf-Access-Jwt-Assertion': await token({ email: 'other@example.com' }) })).status, 403);
+  assert.deepEqual(await connections(), { connections: [] });
+  assert.equal((await manage(connect, id)).status, 200);
+  assert.equal((await manage(connect, id)).status, 200);
+  assert.equal((await manage(connect)).status, 409);
+  const devices = await connections();
+  assert.equal(devices.connections.length, 1);
+  assert.deepEqual(Object.keys(devices.connections[0]).sort(), ['expires', 'id', 'name']);
+  assert.equal(devices.connections[0].id, id);
+  assert.deepEqual(await (await setup('/status')).json(), { state: 'connected' });
+  assert.equal((await setup('/pair')).headers.get('set-cookie'), null);
+  for (const path of ['/api/expenses', '/api/expenses/proposals', '/api/expenses/connections']) {
+    assert.equal((await mf.dispatchFetch(origin + path, { headers: { Cookie: cookie } })).status, 404);
+    assert.equal((await post(path)).status, 404);
+  }
+  assert.equal((await mf.dispatchFetch(origin + '/submit', { headers: { Cookie: cookie } })).status, 405);
+  assert.equal((await submit(batch, undefined, { Cookie: '__Host-expense-intake=' + waiting.code })).status, 403);
+  assert.equal((await submit(batch, undefined, { Origin: 'https://other.example' })).status, 403);
+  assert.equal((await submit(batch, 'invalid')).status, 400);
+  assert.equal((await submit({ ...batch, source: 'Owner browser' })).status, 400);
+  assert.equal((await submit(sampleChange)).status, 400);
+  assert.equal((await submit({ action: 'approve', ids: [1] })).status, 400);
+  assert.equal((await submit({ action: 'dismiss', ids: [1] })).status, 400);
+  assert.deepEqual(await (await pending()).json(), { pending: [] });
+  const retry = crypto.randomUUID();
+  for (const attempt of [1, 2]) {
+    const response = await submit(batch, retry);
+    assert.equal(response.status, 200, 'Receipt submission ' + attempt);
+    assert.deepEqual(await response.json(), { ok: true, staged: 2, skipped: 0 });
+  }
+  assert.equal((await submit({ expenses: batch.expenses }, retry)).status, 409);
+  const { pending: rows } = await (await pending()).json();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].source, connect.name);
+  assert.equal(rows[0].data.evidence, batch.expenses[0].evidence);
+  assert.deepEqual((await (await read()).json()).expenses, []);
+  assert.equal(await db.prepare('SELECT actor FROM proposal_events WHERE id = ?').bind(rows[0].batch).first('actor'), 'dot:' + id);
+  const revokeKey = crypto.randomUUID();
+  const revoke = { action: 'revoke', id };
+  assert.equal((await manage(revoke, revokeKey)).status, 200);
+  assert.equal((await manage(revoke, revokeKey)).status, 200);
+  assert.deepEqual(await connections(), { connections: [] });
+  assert.equal((await manage(connect, id)).status, 409);
+  assert.deepEqual(await (await setup('/status')).json(), { state: 'unpaired' });
+  assert.equal((await submit()).status, 403);
+  assert.deepEqual(await (await pending()).json(), { pending: rows });
+  assert.equal((await propose({ action: 'approve', ids: rows.map(row => row.id) })).status, 200);
+  const confirmed = await (await read()).json();
+  assert.equal(confirmed.expenses[0].evidence, batch.expenses[0].evidence);
+  assert.equal(confirmed.reconciliation[0].merchant, batch.reconciliation[0].merchant);
+  assert.deepEqual(await (await pending()).json(), { pending: [] });
+  const replacement = await setup('/pair');
+  cookie = replacement.headers.get('set-cookie').split(';')[0];
+  const next = (await replacement.json()).code;
+  assert.notEqual(next, waiting.code);
+  const nextId = crypto.randomUUID();
+  assert.equal((await manage({ ...connect, code: next }, nextId)).status, 200);
+  await db.prepare('UPDATE expense_connections SET created_at = unixepoch() - 2, expires = unixepoch() - 1 WHERE id = ?')
+    .bind(nextId).run();
+  assert.deepEqual(await (await setup('/status')).json(), { state: 'unpaired' });
+  assert.equal((await submit()).status, 403);
+  assert.deepEqual(await connections(), { connections: [] });
 });
 
 const eosUrl = 'https://console.test/api/games/darts-vs-squirts/eos';

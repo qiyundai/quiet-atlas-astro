@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { Expense, Reconciliation } from '../../../shared/expenses';
+import { evidenceLink, type Expense, type Reconciliation } from '../../../shared/expenses';
 import { money } from './format';
 import './entries.css';
 
@@ -8,8 +8,9 @@ const day = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric'
 });
 
-function Evidence({ url }: { url: string }) {
-  return url ? <a href={url} target="_blank" rel="noopener noreferrer">View evidence</a> : null;
+export function Evidence({ url }: { url: string }) {
+  const link = evidenceLink(url);
+  return link ? <a href={link.href} target="_blank" rel="noopener noreferrer">View evidence in {link.source}</a> : null;
 }
 
 type EditEntry = (entry: Expense) => void;
