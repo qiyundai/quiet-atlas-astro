@@ -5,6 +5,12 @@ import { artwork, type Project } from '../projects';
 interface Props { project: Project }
 const { project } = Astro.props;
 
+const islandStops = [
+  { id: 'sunbeam-pier', title: 'Sunbeam Pier', time: 19, alt: 'Robots rowing after the truck on a flooded street.', detail: 'The pier floods. You’ve got one oar and your friend has the other. Which way are you rowing?' },
+  { id: 'lantern-market', title: 'Lantern Market', time: 29, alt: 'A glowing parade dragon looping around the crew at the night market.', detail: 'There are two bags of trash in the dragon’s tail. Grab it together and pull before the head comes back around.' },
+  { id: 'robo-bowl', title: 'RoboBowl', time: 60, alt: 'Two views of a robot holding a friend overhead at the bowling lane.', detail: 'Between shifts, take the truck out for a drive. If you find the bowling alley, try picking up a friend.' },
+];
+
 const locations = [
   ['high-rise', 'High Rise', 'A construction site at sunset', 'The Toybox rides a steel beam suspended from a crane. The easiest place to jump aboard keeps changing.'],
   ['tiny-tides', 'Tiny Tides', 'A glass tunnel winding through an aquarium', 'A moving walkway circles the aquarium. Ride it past the rays and jellyfish or step off to let a rival drift into view.'],
@@ -18,6 +24,51 @@ const heroes = [
   ['Mystic', 'Build up Hex on an enemy, then switch to Harvest to turn those stacks into protection for the whole party.'],
 ];
 ---
+{project.slug === 'trashy-stryeet' && (
+  <>
+    <section class="chapter">
+      <div>
+        <p class="status">On the job</p>
+        <h2>Do we let go on three or after three?</h2>
+      </div>
+      <div>
+        <p>It takes two of you to throw a fridge. Grab opposite ends, agree on which way to spin and count to three. If you let go a little early, the truck gets a fridge and a friend.</p>
+        <p>It spits your friend back out.</p>
+        <p>Play together in split screen on one PC, over LAN or online. If you’re playing solo, a robot named Buddy takes the other end of the fridge.</p>
+      </div>
+    </section>
+    <section class="gallery">
+      <h2>Three stops on the island</h2>
+      <div class="places">
+        {islandStops.map(({id, title, time, alt, detail}) => (
+          <div>
+            <div class="scene">
+              <img src={'/images/work/' + id + '.webp'} alt={alt} width="960" height="540" loading="lazy" />
+              <button type="button" data-trailer-time={time} hidden aria-label={'Play ' + title + ' in the trailer'}>
+                <span><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 1 11 6 2 11Z" /></svg>
+                  {Math.floor(time / 60)}:{String(time % 60).padStart(2, '0')}
+                </span>
+              </button>
+            </div>
+            <h3>{title}</h3>
+            <p>{detail}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section class="chapter">
+      <div>
+        <p class="status">Development updates</p>
+        <h2>When can I play?</h2>
+      </div>
+      <div>
+        <p>The Windows demo is in private testing. Follow Quiet Atlas on Instagram or join our <a class="episode" href="/discord" target="_blank" rel="noopener noreferrer">Discord</a> to hear when it opens up.</p>
+        <p>In the meantime, see what happens when <a class="episode" href="https://www.instagram.com/quietatlas_dev/reel/DhjpyFSPPHl/" target="_blank" rel="noopener noreferrer">two friends spin in opposite directions</a>.</p>
+      </div>
+    </section>
+  </>
+)}
+
 {project.slug === 'darts-vs-squirts' && (
   <>
     <section class="chapter">
@@ -187,6 +238,13 @@ const heroes = [
 )}
 
 <style>
+  .episode { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
+  .episode:hover { color: var(--accent); }
+  .scene { position: relative; }
+  .places .scene img { aspect-ratio: 16/9; }
+  .scene button:not([hidden]) { position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: end; padding: 12px; }
+  .scene span { display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px; font-size: .88rem; font-weight: 600; background: #081e2bec; color: white; }
+  .scene button:hover span, .scene button:focus-visible span { background: var(--ink); color: var(--paper); }
   .destination { margin: -1rem 0 clamp(42px, 5vw, 80px); display: flex; justify-content: center; }
   .destination a { text-align: center; }
   .chapter, .illustrated {

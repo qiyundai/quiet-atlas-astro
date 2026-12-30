@@ -16,13 +16,13 @@ import Icon from './Icon.astro';
       <a class="tile" href={projectPath(project)} data-kind={project.kind}>
         <div class:list={['frame', project.slug]}>
           <img src={artwork(project)} alt={project.alt} width="720" height="480" loading={index < 3 ? 'eager' : 'lazy'} />
-          {project.status === 'Coming soon' && <span class="soon">{project.status}</span>}
+          {project.status === 'Coming soon' && project.slug !== 'trashy-stryeet' && <span class="soon">{project.status}</span>}
         </div>
         <div class="caption">
           <h3>{project.title}</h3>
           <Icon name="up" />
         </div>
-        <p>{project.genre}</p>
+        <p>{project.genre}{project.slug === 'trashy-stryeet' && <span class="availability"> · {project.status}</span>}</p>
       </a>
     ))}
   </div>
@@ -67,6 +67,7 @@ import Icon from './Icon.astro';
   .caption :global(svg) { flex-shrink: 0; transition: transform .25s; }
   .tile:hover :global(svg) { transform: translate(2px,-2px) }
   .tile p { color: var(--muted); font-size: .95rem; }
+  .availability { color: var(--accent); font-weight: 550; }
   .soon { position: absolute; top: 16px; left: 16px; background: var(--paper); border-radius: 90px; padding: 7px 13px; font-size: .82rem; font-weight: 550; }
   @media(max-width: 960px) {
     .grid { grid-template-columns: 1fr 1fr; column-gap: 24px; }

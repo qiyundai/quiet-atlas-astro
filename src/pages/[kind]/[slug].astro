@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameStory from '../../components/GameStory.astro';
 import GameReel from '../../components/GameReel.astro';
+import IslandTrailer from '../../components/IslandTrailer.astro';
 import Icon from '../../components/Icon.astro';
 import { projects, artwork, projectPath, type Project } from '../../projects';
 
@@ -13,22 +14,25 @@ export function getStaticPaths() {
 }
 interface Props { project: Project; next: Project }
 const { project, next } = Astro.props;
+const isTrashy = project.slug === 'trashy-stryeet';
 ---
 <BaseLayout title={project.title} description={project.blurb} image={artwork(project)}>
   <article class="wrap">
-    <div class="feature">
+    <div class:list={['feature', { island: isTrashy }]}>
       <div>
-        <p class="status">{project.status}</p>
+        <p class="status">{project.status}{isTrashy && ' · Windows · 1–4 players'}</p>
         <h1>{project.title}</h1>
+        {isTrashy && <IslandTrailer />}
         <p class="lead">{project.blurb}</p>
         {project.link && <a class="pill" href={project.link.href} target="_blank" rel="noopener noreferrer">{project.link.label} <Icon name="up" /></a>}
+        {isTrashy && <a class="text-link community" href="/discord" target="_blank" rel="noopener noreferrer">Join the Discord <Icon name="up" /></a>}
         {project.slug === 'darts-vs-squirts' && <a class="text-link community" href="/discord/dvs" target="_blank" rel="noopener noreferrer">Find players on Discord <Icon name="up" /></a>}
       </div>
-      {project.kind === 'games' ? <GameReel project={project} /> : (
+      {!isTrashy && (project.kind === 'games' ? <GameReel project={project} /> : (
         <div class:list={['frame', project.slug]}>
           <img src={artwork(project)} alt={project.alt} fetchpriority="high" />
         </div>
-      )}
+      ))}
     </div>
     {project.kind === 'games' ? <GameStory project={project} /> : (
       <div class="story">
@@ -54,8 +58,18 @@ const { project, next } = Astro.props;
   .community { display: flex; width: fit-content; margin-top: 16px; min-height: 44px; gap: 8px; }
   .frame { aspect-ratio: 1.5; }
   .story { grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+  .island > div { display: contents; }
+  .island { row-gap: 0; }
+  .island :global(#island-trailer) { grid-column: 2; grid-row: 1 / 6; }
+  .island .pill { justify-self: start; }
   @media(max-width: 930px) {
     .feature, .story { grid-template-columns: 1fr; gap: 28px; }
+    .island { display: block; padding-block: 32px; }
+    .island > div { display: block; }
+    .island h1 { font-size: clamp(2.55rem, 11.8vw, 4.2rem); margin-bottom: 22px; }
+    .island .lead { margin-top: 10px; }
+    .island .pill { margin-top: 20px; }
+    .island .community { margin-top: 8px; }
     .invitation { align-items: start; flex-direction: column; }
   }
 </style>

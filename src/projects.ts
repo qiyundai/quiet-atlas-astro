@@ -1,5 +1,15 @@
 export const projects = [
   {
+    slug: 'trashy-stryeet',
+    title: 'Trashy StrYEET',
+    kind: 'games',
+    genre: 'Co-op party game',
+    alt: 'Three grinning robots on their garbage route beneath the Trashy StrYEET logo.',
+    blurb: 'The garbage truck keeps moving. Draw circles with your mouse or the right stick to swing a bag, then let go to fling it into the truck. Too far behind? Throw it to a friend up ahead.',
+    status: 'Coming soon',
+    link: { label: 'Follow on Instagram', href: 'https://www.instagram.com/quietatlas_dev/' },
+  },
+  {
     slug: 'darts-vs-squirts',
     title: 'Darts vs Squirts',
     kind: 'games',

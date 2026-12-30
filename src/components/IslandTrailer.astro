@@ -1,0 +1,64 @@
+<figure id="island-trailer">
+  <div class="player">
+    <video controls playsinline preload="none" width="1280" height="720"
+      aria-label="Trashy StrYEET full gameplay trailer" aria-describedby="trailer-note"
+      poster="/images/work/trashy-stryeet-trailer.webp" src="/video/trashy-stryeet.mp4">
+      <a href="/video/trashy-stryeet.mp4">Watch the full trailer</a>
+    </video>
+    <button type="button" hidden>
+      <span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 1 15 8 3 15Z" /></svg>
+        Watch trailer <small>1:28</small>
+      </span>
+    </button>
+  </div>
+  <figcaption id="trailer-note">
+    <span role="status">PC playtest footage</span>
+    <a href="/video/trashy-stryeet.mp4" target="_blank" rel="noopener">Open video ↗</a>
+  </figcaption>
+</figure>
+
+<script>
+  const player = document.querySelector<HTMLElement>('#island-trailer');
+  if (player) {
+    const video = player.querySelector('video')!;
+    const button = player.querySelector('button')!;
+    const chapters = document.querySelectorAll<HTMLButtonElement>('[data-trailer-time]');
+    const note = player.querySelector<HTMLElement>('[role="status"]')!;
+    function play(time: number) {
+      button.hidden = true;
+      video.controls = true;
+      video.currentTime = time;
+      video.focus({ preventScroll: true });
+      video.play().catch(error => {
+        if (error.name !== 'AbortError') note.textContent = 'Try opening the video directly.';
+      });
+    }
+    button.onclick = () => play(0);
+    video.controls = false;
+    button.hidden = false;
+    chapters.forEach(chapter => {
+      chapter.hidden = false;
+      chapter.onclick = () => {
+        player.scrollIntoView({ block: 'center' });
+        play(Number(chapter.dataset.trailerTime));
+      };
+    });
+  }
+</script>
+
+<style>
+  figure { margin: 0; width: 100%; min-width: 0; }
+  .player { position: relative; background: var(--wash); border-radius: 13px; }
+  video { display: block; width: 100%; height: auto; border-radius: inherit; }
+  button:not([hidden]) { position: absolute; inset: 0; display: flex; align-items: end; padding: clamp(12px, 2vw, 30px); border-radius: inherit; }
+  button span { display: flex; align-items: center; gap: 10px; background: #faf9f3; color: #142f36; padding: 13px 21px; border-radius: 99px; font-weight: 600; box-shadow: 0 3px 18px #081e2b33; }
+  button:hover span, button:focus-visible span { background: #142f36; color: #faf9f3; }
+  small { font-size: .86em; opacity: .8; }
+  figcaption { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: .9rem; }
+  a { padding-block: 13px; }
+  a:hover { color: var(--accent); }
+  @media (max-width: 550px) {
+    button span { font-size: .9rem; padding: 11px 16px; }
+  }
+</style>
