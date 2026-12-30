@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import Wishlist from './Wishlist.astro';
 import { artwork, type Project } from '../projects';
 
 interface Props { project: Project }
@@ -56,16 +57,15 @@ const heroes = [
         ))}
       </div>
     </section>
-    <section class="chapter">
+    <section class="chapter" id="wishlist" aria-labelledby="wishlist-title" tabindex="-1">
       <div>
-        <p class="status">Development updates</p>
-        <h2>When can I play?</h2>
+        <p class="status">Trashy StrYEET wishlist</p>
+        <h2 id="wishlist-title">When can I play?</h2>
+        <p>The Windows demo is in private testing. Join the wishlist for an email when the demo goes public and another when the full game launches.</p>
       </div>
-      <div>
-        <p>The Windows demo is in private testing. Follow Quiet Atlas on Instagram or join our <a class="episode" href="/discord" target="_blank" rel="noopener noreferrer">Discord</a> to hear when it opens up.</p>
-        <p>In the meantime, see what happens when <a class="episode" href="https://www.instagram.com/quietatlas_dev/reel/DhjpyFSPPHl/" target="_blank" rel="noopener noreferrer">two friends spin in opposite directions</a>.</p>
-      </div>
+      <Wishlist />
     </section>
+    <p class="reel-link">In the meantime, see what happens when <a class="episode" href="https://www.instagram.com/quietatlas_dev/reel/DhjpyFSPPHl/" target="_blank" rel="noopener noreferrer">two friends spin in opposite directions</a>.</p>
   </>
 )}
 
@@ -240,6 +240,7 @@ const heroes = [
 <style>
   .episode { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
   .episode:hover { color: var(--accent); }
+  .reel-link { margin: 0 auto 2.25rem; text-align: center; }
   .scene { position: relative; }
   .places .scene img { aspect-ratio: 16/9; }
   .scene button:not([hidden]) { position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: end; padding: 12px; }

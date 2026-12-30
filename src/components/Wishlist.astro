@@ -1,0 +1,72 @@
+---
+import { senderName, mailingAddress, consentText, contactUrl } from '../wishlist/config';
+---
+<form id="wishlist-form" action="/api/wishlist" method="post" aria-labelledby="wishlist-title">
+  <fieldset>
+    <label class="email" for="wishlist-email">Email address</label>
+    <input id="wishlist-email" name="email" type="email" placeholder="you@example.com"
+      maxlength="254" required autocomplete="email" autocapitalize="none" spellcheck="false" />
+    <input type="text" name="website" hidden tabindex="-1" autocomplete="off" />
+    <label class="consent">
+      <input type="checkbox" name="consent" value="yes" required aria-describedby="wishlist-privacy" />
+      <span>{consentText}</span>
+    </label>
+    <button class="pill" type="submit">Send confirmation link</button>
+  </fieldset>
+  <p role="status" aria-atomic="true"></p>
+  <p id="wishlist-privacy">We use Cloudflare and Resend to store your email and send only these wishlist updates. You can unsubscribe at any time.</p>
+  <address>
+    {senderName} · <a href={contactUrl}>Contact us</a><br />
+    {mailingAddress}
+  </address>
+</form>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#wishlist-form');
+  if (form) {
+    const fields = form.querySelector('fieldset')!;
+    const feedback = form.querySelector('[role="status"]')!;
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (fields.disabled) return;
+      const body = new URLSearchParams();
+      new FormData(form).forEach((value, key) => {
+        if (typeof value === 'string') body.append(key, value);
+      });
+      fields.disabled = true;
+      feedback.textContent = 'Requesting your confirmation link…';
+      try {
+        const response = await fetch(form.action, {
+          method: form.method,
+          headers: { Accept: 'application/json' },
+          body,
+        });
+        const result = await response.json();
+        if (!result.message) throw new Error();
+        feedback.textContent = result.message;
+        if (response.ok && result.ok) form.reset();
+      } catch {
+        feedback.textContent = 'We couldn’t confirm your request. Check your inbox or try again.';
+      } finally {
+        fields.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  form { max-width: 37rem; min-width: 0; }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .email { display: block; margin-bottom: 9px; font-weight: 550; }
+  input[type="email"] { width: 100%; padding: 15px 16px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--wash); border: 1px solid var(--muted); border-radius: 8px; }
+  input::placeholder { color: var(--muted); }
+  .consent { display: flex; align-items: start; gap: 12px; padding: 20px 0; cursor: pointer; line-height: 1.5; }
+  input[type="checkbox"] { flex: none; margin: .2em 0 0; width: 1.2rem; height: 1.2rem; accent-color: var(--accent); cursor: inherit; }
+  button:disabled { opacity: .65; cursor: progress; }
+  [role="status"]:not(:empty) { margin-top: 18px; padding: 14px 16px; background: var(--wash); border-left: 3px solid var(--accent); }
+  #wishlist-privacy, address { font: inherit; font-size: .92rem; line-height: 1.55; color: var(--muted); }
+  #wishlist-privacy { margin-top: 20px; }
+  address { margin-top: 10px; }
+  a { text-decoration: underline; text-underline-offset: .2em; }
+  a:hover { color: var(--accent); }
+</style>
