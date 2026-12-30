@@ -1,0 +1,128 @@
+.ledger-entries,
+.ledger-details,
+.ledger-queue {
+  overflow-wrap: anywhere;
+}
+
+.ledger-entries :is(th, td) {
+  padding-inline: var(--space-3);
+}
+
+.ledger-entries thead th:nth-last-child(-n+3),
+.ledger-original,
+.ledger-paid,
+.ledger-action {
+  text-align: end;
+}
+
+.ledger-entries small {
+  display: block;
+  margin-top: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+.ledger-entries .ledger-mobile-label {
+  display: none;
+}
+
+.ledger-details dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-4);
+  border-block: var(--rule) solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.ledger-details dt {
+  color: var(--muted);
+}
+
+.ledger-details dd {
+  text-align: end;
+  font-weight: var(--weight-bold);
+}
+
+.ledger-details p {
+  white-space: pre-wrap;
+}
+
+.ledger-actions {
+  font-size: var(--text-sm);
+  gap: var(--space-2) var(--space-4);
+}
+
+.ledger-queue ul {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger-queue li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: var(--gap);
+  border-top: var(--rule) solid var(--line);
+  padding-block: var(--space-4);
+}
+
+.ledger-queue li:last-child {
+  padding-bottom: 0;
+}
+
+.ledger-queue li > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ledger-queue .ledger-actions {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 64rem) {
+  .ledger-entries,
+  .ledger-entries tbody {
+    display: block;
+  }
+  .ledger-entries thead {
+    position: absolute;
+    width: var(--rule);
+    height: var(--rule);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ledger-entries tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "vendor date" "original paid" "status action";
+    align-items: start;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+    border-top: var(--rule) solid var(--line);
+  }
+  .ledger-entries tbody tr:last-child {
+    padding-bottom: 0;
+  }
+  .ledger-entries :is(td, th) {
+    padding: 0;
+    border: 0;
+  }
+  .ledger-vendor { grid-area: vendor; font-size: var(--text-base); }
+  .ledger-date { grid-area: date; text-align: end; color: var(--muted); }
+  .ledger-status { grid-area: status; }
+  .ledger-original { grid-area: original; text-align: start; }
+  .ledger-paid { grid-area: paid; }
+  .ledger-action { grid-area: action; align-self: center; }
+  .ledger-entries .ledger-mobile-label {
+    display: block;
+    margin: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .ledger-queue li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}

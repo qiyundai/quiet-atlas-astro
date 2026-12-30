@@ -1,0 +1,7 @@
+---
+import Console from '../layouts/Console.astro';
+import Expenses from '../modules/expenses/Expenses';
+---
+<Console title="Expenses">
+  <Expenses client:only="react" />
+</Console>

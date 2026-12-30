@@ -6,6 +6,7 @@ import { websiteApi } from './website';
 import { alphaApi } from './alpha';
 import { bulletWellApi } from './bullet-well';
 import { eosApi } from './eos';
+import { expensesApi } from './expenses';
 import { lacunaApi } from './lacuna';
 import hydrationHashes from '../.generated/csp.json';
 
@@ -35,7 +36,7 @@ export default {
       const path = new URL(request.url).pathname;
       if (path === '/api' || path.startsWith('/api/')) {
         route = path === '/api/session' ? 'session' : path === '/api/resources' ? 'resources' : path === '/api/overview' ? 'overview' : 'unknown-api';
-        const gameResponse = await eosApi(request, env) ?? await alphaApi(request, env)
+        const gameResponse = await expensesApi(request, env, actor) ?? await eosApi(request, env) ?? await alphaApi(request, env)
           ?? await bulletWellApi(request, env) ?? await lacunaApi(request, env) ?? await websiteApi(request, env, actor, requestId)
           ?? await gameApi(request, env, actor, requestId);
         if (gameResponse) { route = 'game-api'; response = gameResponse; }
@@ -67,7 +68,7 @@ export default {
       status: response.status, durationMs: Math.round(performance.now() - started) }));
     const output = protect(response);
     output.headers.set('X-Request-ID', requestId);
-    if (response.status === 405) output.headers.set('Allow', route === 'asset' ? 'GET, HEAD' : 'GET');
+    if (response.status === 405 && !output.headers.has('Allow')) output.headers.set('Allow', route === 'asset' ? 'GET, HEAD' : 'GET');
     return output;
   }
 } satisfies ExportedHandler<Cloudflare.Env>;

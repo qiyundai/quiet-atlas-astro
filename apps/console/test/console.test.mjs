@@ -33,11 +33,11 @@ async function token(overrides = {}) {
   return new SignJWT({ email: env.OWNER_EMAIL, sub: 'verified-owner', iss: `https://${env.ACCESS_TEAM_DOMAIN}`, aud: env.ACCESS_AUD, iat: now, exp: now + 300, ...overrides })
     .setProtectedHeader({ alg: 'RS256', kid: 'console-test' }).sign(keys.privateKey);
 }
-function runtime(bindings = env, serviceBindings = {}, extraWorkers = [], epicFeed) {
+function runtime(bindings = env, serviceBindings = {}, extraWorkers = [], epicFeed, d1Databases) {
   const mf = new Miniflare(convertV4MiniflareOptions({
     workers: [{ name: 'console-test', modules: true, script: worker, compatibilityDate: '2026-10-08', bindings,
     assets: { directory: './dist', binding: 'ASSETS', run_worker_first: true, routerConfig: { has_user_worker: true } },
-    serviceBindings,
+    serviceBindings, d1Databases,
     outboundService: async request => {
       if (request.url === `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`) return Response.json(jwks);
       if (request.url === 'https://quietatlas.io/') return new Response(null, { status: 200 });
@@ -106,7 +106,7 @@ test('valid owner can load actual pages/assets and APIs without API-to-HTML fall
   assert.equal(darts.legacyAdmin, undefined);
   const paths = resources.map(resource => resource.path);
   assert.equal(new Set(paths).size, resources.length);
-  for (const path of ['/', ...paths, '/infrastructure/', '/activity/', '/404.html']) {
+  for (const path of ['/', ...paths, '/infrastructure/', '/activity/', '/expenses/', '/404.html']) {
     const response = await mf.dispatchFetch(`https://admin.quietatlas.io${path}`, { headers });
     assert.equal(response.status, 200, path);
     const html = await response.text();
@@ -322,6 +322,116 @@ test('verified owners cannot use retired Darts monitoring or admission routes', 
     assert.equal(response.status, 405);
     assert.equal((await response.json()).error, 'method_not_allowed');
   }
+});
+
+const expensesUrl = 'https://console.test/api/expenses';
+const sampleExpense = {
+  date: '2026-04-02', vendor: 'Sample', item: 'Demo', category: 'Equipment', status: 'Paid receipt',
+  classification: 'Business-specific', currency: 'CAD', gross: 14.50, cad: 14.50, receiptId: 'EX-1'
+};
+const sampleChange = {
+  action: 'add', expenses: [sampleExpense],
+  reconciliation: [{ priority: 'High', merchant: 'Sample', missing: 'Evidence' }]
+};
+
+async function ledgerRuntime(bindings = env) {
+  const mf = runtime(bindings, {}, [], undefined, ['EXPENSES']);
+  const db = await mf.getD1Database('EXPENSES', 'console-test');
+  const migration = await readFile('migrations/expenses/0001_ledger.sql', 'utf8');
+  const sql = migration.split(';').map(s => s.trim()).filter(Boolean);
+  await db.batch(sql.map(statement => db.prepare(statement)));
+  const headers = { 'Cf-Access-Jwt-Assertion': await token() };
+  const read = () => mf.dispatchFetch(expensesUrl, { headers });
+  const write = (change, key = crypto.randomUUID(), extraHeaders = {}) => mf.dispatchFetch(expensesUrl, {
+    method: 'POST',
+    headers: { ...headers, Origin: 'https://console.test', 'Content-Type': 'application/json',
+      'Idempotency-Key': key, ...extraHeaders },
+    body: JSON.stringify(change)
+  });
+  return { db, mf, headers, read, write };
+}
+
+test('Expenses requires owner access, exact origin, JSON and an idempotency key, and stays offline locally', async () => {
+  const { mf, headers, read, write } = await ledgerRuntime();
+  const outsider = { 'Cf-Access-Jwt-Assertion': await token({ email: 'other@example.com' }) };
+  assert.equal((await mf.dispatchFetch(expensesUrl)).status, 401);
+  assert.equal((await mf.dispatchFetch(expensesUrl, { headers: outsider })).status, 403);
+  assert.equal((await mf.dispatchFetch(expensesUrl + '?user=other', { headers })).status, 400);
+  const removed = await mf.dispatchFetch(expensesUrl, { method: 'DELETE', headers });
+  assert.equal(removed.status, 405);
+  assert.equal(removed.headers.get('Allow'), 'GET, POST');
+  for (const [extra, status] of [
+    [outsider, 403], [{ Origin: 'https://other.test' }, 403], [{ Origin: '' }, 403],
+    [{ 'Sec-Fetch-Site': 'cross-site' }, 403], [{ 'Content-Type': 'text/plain' }, 415],
+    [{ 'Idempotency-Key': '' }, 400], [{ 'Idempotency-Key': 'invalid' }, 400]
+  ]) {
+    assert.equal((await write(sampleChange, undefined, extra)).status, status);
+  }
+  assert.equal((await write({ action: 'delete', row: 1 })).status, 400);
+  assert.equal((await write({ ...sampleChange, expenses: [{ ...sampleExpense, gross: 'bad' }] })).status, 400);
+  const oversized = await write({ ...sampleChange, notes: 'x'.repeat(128 * 1024) });
+  assert.ok([400, 413].includes(oversized.status));
+  assert.deepEqual((await (await read()).json()).expenses, []);
+  const local = await ledgerRuntime({ ...env, ENVIRONMENT: 'local', ACCESS_AUD: '' });
+  const unavailable = await local.mf.dispatchFetch('http://localhost/api/expenses');
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: 'expenses_unavailable' });
+  assert.equal((await runtime().dispatchFetch(expensesUrl, { headers })).status, 503);
+});
+
+test('Ledger retries, duplicate receipts and concurrent changes preserve atomic owner audit records', async () => {
+  const { db, read, write } = await ledgerRuntime();
+  const key = crypto.randomUUID();
+  const save = await write(sampleChange, key);
+  assert.equal(save.status, 200);
+  assert.deepEqual(await save.json(), { ok: true });
+  assert.equal((await write(sampleChange, key)).status, 200);
+  const another = { ...sampleExpense, receiptId: 'EX-2' };
+  assert.equal((await write({ action: 'add', expenses: [another] }, key)).status, 409);
+  const conflictingBatch = { ...sampleChange, expenses: [another, sampleExpense] };
+  assert.equal((await write(conflictingBatch)).status, 409);
+  const duplicateTask = { priority: 'Low', merchant: ' sample ', missing: 'EVIDENCE' };
+  assert.equal((await write({ action: 'add', expenses: [another], reconciliation: [duplicateTask] })).status, 409);
+
+  const response = await read();
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const data = await response.json();
+  assert.deepEqual(Object.keys(data).sort(), ['expenses', 'reconciliation', 'schemaVersion', 'syncedAt']);
+  assert.ok(Number.isFinite(Date.parse(data.syncedAt)));
+  assert.equal(data.expenses.length, 1);
+  assert.equal(data.reconciliation.length, 1);
+  assert.equal(data.expenses[0].cad, 1450);
+  assert.equal(data.expenses[0].gstCad, null);
+  assert.doesNotMatch(JSON.stringify(data), /verified-owner|digest|dedupe|created_by_change/);
+  const { row, revision } = data.expenses[0];
+  const edit = { action: 'edit', row, revision, expense: { ...sampleExpense, notes: 'Reviewed' } };
+  assert.equal((await write({ ...edit, row: row + 100 })).status, 409);
+  const edits = await Promise.all([write(edit), write(edit)]);
+  assert.deepEqual(edits.map(result => result.status).sort(), [200, 409]);
+  const revised = (await (await read()).json()).expenses[0];
+  assert.equal(revised.revision, revision + 1);
+  assert.equal(revised.notes, 'Reviewed');
+
+  const task = data.reconciliation[0];
+  const resolve = { action: 'resolve', row: task.row, revision: task.revision };
+  const resolveKey = crypto.randomUUID();
+  assert.equal((await write({ ...resolve, revision: task.revision + 1 })).status, 409);
+  assert.equal((await write(resolve, resolveKey)).status, 200);
+  assert.equal((await write(resolve, resolveKey)).status, 200);
+  assert.equal((await write({ ...resolve, revision: task.revision + 1 })).status, 409);
+  assert.deepEqual((await (await read()).json()).reconciliation, []);
+  assert.deepEqual(await db.prepare('SELECT resolved, revision FROM reconciliation').first(),
+    { resolved: 1, revision: task.revision + 1 });
+  const audit = await db.prepare('SELECT actor, action, target_id, prior_revision FROM expense_changes ORDER BY rowid').all();
+  assert.deepEqual(audit.results, [
+    { actor: 'verified-owner', action: 'add', target_id: null, prior_revision: null },
+    { actor: 'verified-owner', action: 'edit', target_id: row, prior_revision: revision },
+    { actor: 'verified-owner', action: 'resolve', target_id: task.row, prior_revision: task.revision }
+  ]);
+  await db.prepare('UPDATE expenses SET payload = ?').bind('{"private":"internal-only"}').run();
+  const unavailable = await read();
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: 'expenses_unavailable' });
 });
 
 const eosUrl = 'https://console.test/api/games/darts-vs-squirts/eos';

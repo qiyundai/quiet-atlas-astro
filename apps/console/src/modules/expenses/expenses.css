@@ -1,0 +1,116 @@
+.expense-switch {
+  background: var(--subtle);
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  gap: var(--space-1);
+}
+.expense-switch button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.expense-switch button[aria-pressed=true] {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.expense-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: var(--gap);
+  border-bottom: var(--rule) solid var(--line);
+}
+.expense-metrics .metric:first-child strong { color: var(--accent-hover); }
+.expense-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--panel-padding);
+}
+.expense-trend, .expense-breakdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+}
+.expense-breakdown {
+  border-inline-start: var(--rule) solid var(--line);
+  padding-inline-start: var(--panel-padding);
+}
+.expense-columns {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.expense-columns button, .expense-rank button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: grid;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.expense-columns button {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+.expense-columns svg { height: var(--chart-height); overflow: visible; }
+.expense-columns rect { fill: var(--accent); rx: var(--radius-sm); }
+.expense-columns rect[data-refund=true] { fill: var(--positive); }
+.expense-columns line { stroke: var(--line); stroke-width: var(--stroke); }
+.expense-columns button:is([aria-pressed=true], :hover, :focus-visible),
+.expense-rank button:is([aria-pressed=true], :hover, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+.expense-columns:has([aria-pressed=true]) button[aria-pressed=false] rect { opacity: var(--disabled); }
+.expense-rank {
+  display: grid;
+  gap: var(--space-2);
+  max-height: var(--inbox-height);
+  overflow-y: auto;
+  padding: var(--space-2);
+  margin: calc(-1 * var(--space-2));
+}
+.expense-rank button {
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.expense-rank meter { grid-column: 1 / -1; --meter-color: var(--positive); }
+.expense-exclusions { padding-top: var(--gap); border-top: var(--rule) solid var(--line); }
+.expense-exclusions summary { font-size: var(--text-sm); }
+.expense-exclusions dl {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--metric-min)), 1fr));
+}
+.expense-exclusions dt { color: var(--muted); font-size: var(--text-sm); }
+.expense-exclusions dd { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+.expense-search { flex: 1; justify-content: end; min-width: min(100%, var(--dialog-width)); }
+.expense-search input { width: min(100%, calc(2 * var(--input-min) - var(--space-12))); }
+@media (max-width: 64rem) {
+  .expense-charts { grid-template-columns: minmax(0, 1fr); }
+  .expense-breakdown { padding-inline-start: 0; border-inline-start: none; }
+  .expense-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 48rem) {
+  .expense-search { flex-basis: 100%; }
+  .expense-search input { width: 100%; }
+  .expense-search select { flex: 1 1 var(--metric-min); }
+  .expense-columns { gap: var(--rule); }
+  .expense-columns button { letter-spacing: var(--tracking); }
+  .expense-metrics .metric strong { font-size: var(--text-lg); }
+  .expense-columns rect { rx: var(--stroke); }
+}
+
+.expense-import > .stack { padding: 0 var(--panel-padding) var(--panel-padding); overflow-wrap: anywhere; }
+.expense-import summary { margin-bottom: var(--space-1); }
+.expense-import details p { white-space: pre-line; }
+.expense-import article { border-top: var(--rule) solid var(--line); padding-top: var(--space-4); }
+.expense-import label { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr); }
+.expense-import textarea { font-family: var(--mono); resize: vertical; }

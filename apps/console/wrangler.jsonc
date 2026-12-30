@@ -9,6 +9,9 @@
   "routes": [{ "pattern": "admin.quietatlas.io", "custom_domain": true }],
   "vars": { "ENVIRONMENT": "production" },
   "secrets": { "required": ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "OWNER_EMAIL"] },
+  "d1_databases": [
+    { "binding": "EXPENSES", "database_name": "quiet-atlas-console-expenses", "migrations_dir": "migrations/expenses" }
+  ],
   "services": [
     { "binding": "LACUNA_OPS", "service": "lacuna-api", "entrypoint": "ConsoleService" },
     { "binding": "KINGS_API", "service": "kings-search-admin" },
@@ -29,6 +32,7 @@
       "workers_dev": false,
       "preview_urls": false,
       "routes": [],
+      "d1_databases": [],
       "services": [],
       "vars": {
         "ENVIRONMENT": "local", "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "", "OWNER_EMAIL": "local-owner"

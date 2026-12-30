@@ -1,5 +1,10 @@
 # Add a workspace
 
+Owner tools such as [Expenses](EXPENSES.md) sit alongside the resource
+catalog. Give a cross-project tool its own page, a Console navigation link
+in `src/layouts/Console.astro` and an icon in `src/components/Icon.astro`.
+Use the catalog below for games, apps and sites.
+
 ## 1. Reserve the route
 
 Add one entry to the catalog in [shared/registry.ts](shared/registry.ts).

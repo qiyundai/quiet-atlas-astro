@@ -55,7 +55,7 @@ test('Overview keeps readings independent and clears failures on refresh', async
   await expect(meters).toHaveCount(0);
 });
 
-for (const path of ['/', ...resources.map(resource => resource.path), '/activity/', '/infrastructure/']) {
+for (const path of ['/', ...resources.map(resource => resource.path), '/expenses/', '/activity/', '/infrastructure/']) {
   test(`Heading, navigation and layout on ${path}`, async ({ page, isMobile }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

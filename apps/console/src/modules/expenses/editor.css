@@ -1,0 +1,43 @@
+.expense-editor {
+  width: min(calc(100% - var(--space-6)), calc(var(--dialog-width) + var(--input-min)));
+  padding: 0;
+  box-shadow: var(--shadow);
+}
+
+.expense-editor::backdrop { background: var(--scrim); }
+.expense-editor h2 { padding: var(--panel-padding); }
+
+.expense-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.expense-editor fieldset { padding: 0 var(--panel-padding) var(--panel-padding); }
+.expense-fields :is(.field-wide, details, p) { grid-column: 1 / -1; }
+.expense-fields details { font-size: var(--text-sm); }
+.expense-fields textarea { resize: vertical; }
+
+.expense-fields label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  align-content: end;
+}
+
+.expense-fields input { width: 100%; }
+
+.expense-editor footer {
+  position: sticky;
+  bottom: 0;
+  padding: var(--space-4) var(--panel-padding);
+  background: var(--surface);
+  border-top: var(--rule) solid var(--line);
+  gap: var(--space-3);
+}
+
+.expense-editor .toolbar { justify-content: end; }
+
+@media (max-width: 48rem) {
+  .expense-fields { grid-template-columns: minmax(0, 1fr); }
+}
