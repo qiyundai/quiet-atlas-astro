@@ -3,6 +3,7 @@ import { overview } from './services';
 import { resources } from '../shared/registry';
 import { gameApi, GameError } from './games';
 import { websiteApi } from './website';
+import { wishlistsApi } from './wishlists';
 import { alphaApi } from './alpha';
 import { bulletWellApi } from './bullet-well';
 import { eosApi } from './eos';
@@ -39,6 +40,7 @@ export default {
       if (path === '/api' || path.startsWith('/api/')) {
         route = path === '/api/session' ? 'session' : path === '/api/resources' ? 'resources' : path === '/api/overview' ? 'overview' : 'unknown-api';
         const gameResponse = await expensesApi(request, env, actor) ?? await connectionsApi(request, env, actor)
+          ?? await wishlistsApi(request, env)
           ?? await eosApi(request, env) ?? await alphaApi(request, env)
           ?? await bulletWellApi(request, env) ?? await lacunaApi(request, env) ?? await websiteApi(request, env, actor, requestId)
           ?? await gameApi(request, env, actor, requestId);

@@ -1,0 +1,57 @@
+.wishlist-chart svg {
+  display: block;
+  width: 100%;
+  height: var(--chart-height);
+  border-bottom: var(--rule) solid var(--line);
+  fill: var(--positive);
+}
+.wishlist-chart rect:last-child { fill: var(--warning); }
+.wishlist-chart figcaption, .wishlist-key {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.wishlist-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+.wishlist-key span::before {
+  display: inline-block;
+  content: "";
+  width: var(--space-2);
+  aspect-ratio: 1;
+  background: var(--positive);
+  margin-right: var(--space-2);
+}
+.wishlist-key span:last-child::before { background: var(--warning); }
+.wishlist-people tbody th {
+  overflow-wrap: anywhere;
+  max-width: var(--dialog-width);
+}
+.wishlist-people td { white-space: nowrap; }
+.wishlist-people small {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 48rem) {
+  .wishlist-people, .wishlist-people tbody, .wishlist-people th { display: block; }
+  .wishlist-people thead { position: absolute; clip-path: inset(50%); }
+  .wishlist-people tr {
+    display: grid;
+    gap: var(--space-2);
+    padding-block: var(--space-4);
+    border-top: var(--rule) solid var(--line);
+  }
+  .wishlist-people td, .wishlist-people th { border: none; padding: 0; }
+  .wishlist-people td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    text-align: end;
+  }
+  .wishlist-people td::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+}

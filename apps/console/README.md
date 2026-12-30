@@ -44,7 +44,33 @@ The browser tests provide synthetic data for populated, empty and failed states.
 | Nomadic Hearth | Planned | Reserved route with no probe |
 | Infrastructure | ACCOUNT_REPORTS | Sampled usage, account-wide Cloudflare relay traffic and cost estimates |
 | Activity | Registered game audit feeds | Latest 100 recorded actions and rejections per game |
+| [Wishlists](https://admin.quietatlas.io/wishlists/) | [Website signups](../../docs/WISHLIST.md), one private D1 binding per title | Confirmed and pending email addresses, recent signups and announcement status |
 | [Expenses](EXPENSES.md) | Private EXPENSES D1 database | Paid charges, evidence, draft approvals, browser pairing and reconciliation |
+
+### Wishlists
+
+Choose a game to see its current list. Only confirmed addresses can receive
+announcements. The status filter applies to the subscriber table. The daily
+chart groups current rows by their most recent signup request, in UTC. A
+resend can move a pending entry to another day. Unsubscribes and expired
+requests disappear. Sent dates record acceptance by the email provider.
+The console provides read-only access. Sending remains a separate manual step.
+
+To connect another website wishlist, first verify the game has its own signup
+form, consent, confirmation and unsubscribe flow, and a dedicated database
+using [the website schema](../../db/wishlist.sql). Then follow these steps.
+
+1. Add the existing database by name under the production `d1_databases` in
+   [wrangler.jsonc](wrangler.jsonc). Use a unique binding ending in `_WISHLIST`.
+   Leave local and receipts configurations disconnected.
+2. Add the public game slug, display name and binding to
+   [wishlistGames](shared/wishlists.ts). The same entry powers the selector,
+   the link to `/games/<slug>/#wishlist` and the owner API allowlist.
+3. Run the release checks below. After publishing, select both games in the
+   owner console and verify each against its own website list. Never seed
+   production with test addresses.
+
+### Overview
 
 Overview reads bounded status checks and independent game snapshots on entry
 and on refresh. A reachable endpoint only establishes that the probe succeeded.

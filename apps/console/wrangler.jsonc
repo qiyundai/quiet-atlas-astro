@@ -10,7 +10,8 @@
   "vars": { "ENVIRONMENT": "production" },
   "secrets": { "required": ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "OWNER_EMAIL"] },
   "d1_databases": [
-    { "binding": "EXPENSES", "database_name": "quiet-atlas-console-expenses", "migrations_dir": "migrations/expenses" }
+    { "binding": "EXPENSES", "database_name": "quiet-atlas-console-expenses", "migrations_dir": "migrations/expenses" },
+    { "binding": "TRASHY_WISHLIST", "database_name": "quiet-atlas-trashy-wishlist" }
   ],
   "services": [
     { "binding": "LACUNA_OPS", "service": "lacuna-api", "entrypoint": "ConsoleService" },

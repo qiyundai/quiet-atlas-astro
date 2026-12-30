@@ -33,9 +33,9 @@ async function token(overrides = {}) {
   return new SignJWT({ email: env.OWNER_EMAIL, sub: 'verified-owner', iss: `https://${env.ACCESS_TEAM_DOMAIN}`, aud: env.ACCESS_AUD, iat: now, exp: now + 300, ...overrides })
     .setProtectedHeader({ alg: 'RS256', kid: 'console-test' }).sign(keys.privateKey);
 }
-function runtime(bindings = env, serviceBindings = {}, extraWorkers = [], epicFeed, d1Databases) {
+function runtime(bindings = env, serviceBindings = {}, extraWorkers = [], epicFeed, d1Databases, script = worker) {
   const mf = new Miniflare(convertV4MiniflareOptions({
-    workers: [{ name: 'console-test', modules: true, script: worker, compatibilityDate: '2026-10-08', bindings,
+    workers: [{ name: 'console-test', modules: true, script, compatibilityDate: '2026-10-08', bindings,
     assets: { directory: './dist', binding: 'ASSETS', run_worker_first: true, routerConfig: { has_user_worker: true } },
     serviceBindings, d1Databases,
     outboundService: async request => {
@@ -106,7 +106,7 @@ test('valid owner can load actual pages/assets and APIs without API-to-HTML fall
   assert.equal(darts.legacyAdmin, undefined);
   const paths = resources.map(resource => resource.path);
   assert.equal(new Set(paths).size, resources.length);
-  for (const path of ['/', ...paths, '/infrastructure/', '/activity/', '/expenses/', '/404.html']) {
+  for (const path of ['/', ...paths, '/infrastructure/', '/activity/', '/expenses/', '/wishlists/', '/404.html']) {
     const response = await mf.dispatchFetch(`https://admin.quietatlas.io${path}`, { headers });
     assert.equal(response.status, 200, path);
     const html = await response.text();
@@ -322,6 +322,121 @@ test('verified owners cannot use retired Darts monitoring or admission routes', 
     assert.equal(response.status, 405);
     assert.equal((await response.json()).error, 'method_not_allowed');
   }
+});
+
+const wishlistUrl = 'https://console.test/api/wishlists/trashy-stryeet';
+
+test('each wishlist has a unique game slug and separate production database', async () => {
+  const { wishlistGames } = await import('../shared/wishlists.ts');
+  const config = JSON.parse(await readFile('wrangler.jsonc', 'utf8'));
+  const receipts = JSON.parse(await readFile('wrangler.receipts.jsonc', 'utf8'));
+  const databases = wishlistGames.map(({ id, binding }) => {
+    assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+    assert.match(binding, /^[A-Z][A-Z0-9_]*_WISHLIST$/);
+    const source = config.d1_databases.find(db => db.binding === binding);
+    assert.ok(source?.database_name);
+    for (const other of [config.env.local, receipts]) {
+      assert.ok(!other.d1_databases?.some(db => db.binding === binding || db.database_name === source.database_name));
+    }
+    return source.database_name;
+  });
+  assert.equal(new Set(databases).size, wishlistGames.length);
+  assert.equal(new Set(wishlistGames.map(game => game.id)).size, wishlistGames.length);
+});
+
+test('wishlists require the owner, exact game and read-only parameters, and a connected production database', async () => {
+  const mf = runtime();
+  const headers = { 'Cf-Access-Jwt-Assertion': await token() };
+  assert.equal((await mf.dispatchFetch(wishlistUrl)).status, 401);
+  const outsider = { 'Cf-Access-Jwt-Assertion': await token({ email: 'outsider@example.com' }) };
+  assert.equal((await mf.dispatchFetch(wishlistUrl, { headers: outsider })).status, 403);
+  assert.equal((await mf.dispatchFetch(wishlistUrl, { headers, method: 'POST' })).status, 405);
+  for (const query of ['page=0', 'page=1.5', 'page=1&page=2', 'page=9999999999999999', 'status=expired',
+    'status=all&status=pending', 'binding=EXPENSES', 'email=anything']) {
+    assert.equal((await mf.dispatchFetch(wishlistUrl + '?' + query, { headers })).status, 400, query);
+  }
+  for (const path of ['EXPENSES', 'trashy-stryeet/rows', 'trashy-stryeet/', 'another-game']) {
+    assert.equal((await mf.dispatchFetch('https://console.test/api/wishlists/' + path, { headers })).status, 404);
+  }
+  assert.equal((await mf.dispatchFetch(wishlistUrl, { headers })).status, 503);
+  const local = runtime({ ...env, ENVIRONMENT: 'local' }, {}, [], undefined, ['TRASHY_WISHLIST']);
+  assert.equal((await local.dispatchFetch('http://localhost/api/wishlists/trashy-stryeet')).status, 503);
+});
+
+test('wishlist reports isolate games, page active records and count by request date at the 48-hour cutoff', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const day = 86_400;
+  const start = now - now % day - 29 * day;
+  const cutoff = now - 2 * day;
+  const iso = seconds => new Date(seconds * 1000).toISOString();
+  const { outputFiles } = await build({
+    stdin: { resolveDir: process.cwd(), contents: `
+      import { wishlistGames } from './shared/wishlists';
+      wishlistGames.push({id: 'second', name: 'Second', binding: 'SECOND_WISHLIST'});
+      Date.now = () => ${now * 1000};
+      export { default } from './worker/index';
+    ` },
+    write: false, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', external: ['cloudflare:workers']
+  });
+  const mf = runtime(env, {}, [], undefined, ['TRASHY_WISHLIST', 'SECOND_WISHLIST'], outputFiles[0].text);
+  const headers = { 'Cf-Access-Jwt-Assertion': await token() };
+  const read = (query = '') => mf.dispatchFetch(wishlistUrl + query, { headers });
+  const failed = await read();
+  assert.equal(failed.status, 503);
+  assert.deepEqual(await failed.json(), { error: 'wishlist_unavailable' });
+
+  const schema = (await readFile('../../db/wishlist.sql', 'utf8')).split(';').map(sql => sql.trim()).filter(Boolean);
+  const db = await mf.getD1Database('TRASHY_WISHLIST', 'console-test');
+  const other = await mf.getD1Database('SECOND_WISHLIST', 'console-test');
+  for (const database of [db, other]) await database.batch(schema.map(sql => database.prepare(sql)));
+  const empty = await (await read()).json();
+  assert.equal(empty.total, 0);
+  assert.deepEqual(empty.subscribers, []);
+  assert.equal(empty.daily.length, 30);
+  assert.ok(empty.daily.every(row => row.confirmed === 0 && row.pending === 0));
+  const insert = (database, name, requested, confirmed = null, demo = null, release = null) =>
+    database.prepare(`INSERT INTO wishlist (email, requested_at, consent_text, source, confirm_hash, confirmed_at,
+      unsubscribe_token, demo_sent_at, release_sent_at) VALUES (?, ?, 'private-consent', 'private-source', ?, ?, ?, ?, ?)`)
+      .bind(name + '@example.com', requested, confirmed === null ? 'private-hash-' + name : null, confirmed,
+        'private-token-' + name, demo, release);
+  await insert(other, 'separate', now, now).run();
+  await db.batch([
+    insert(db, 'recent', now, now, now, now),
+    insert(db, 'pending', cutoff + 1), insert(db, 'expired', cutoff),
+    ...Array.from({ length: 24 }, (_, i) => insert(db, 'tied' + String(i).padStart(2, '0'), start, start + day)),
+    insert(db, 'historical', start - 1, start)
+  ]);
+  const response = await read('?status=all&page=1');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const report = await response.json();
+  assert.doesNotMatch(JSON.stringify(report), /private-|separate|expired/);
+  assert.equal(report.resourceId, 'trashy-stryeet');
+  assert.equal(report.collectedAt, iso(now));
+  assert.equal(report.confirmed, 26);
+  assert.equal(report.pending, 1);
+  assert.equal(report.total, 27);
+  assert.equal(report.subscribers.length, 25);
+  assert.deepEqual(report.subscribers[0], { email: 'recent@example.com', status: 'confirmed',
+    requestedAt: iso(now), confirmedAt: iso(now), demoSentAt: iso(now), releaseSentAt: iso(now) });
+  assert.deepEqual(report.daily[0], { date: iso(start).slice(0, 10), confirmed: 24, pending: 0 });
+  assert.deepEqual(report.daily.at(-1), { date: iso(now).slice(0, 10), confirmed: 1, pending: 0 });
+  assert.equal(report.daily.find(row => row.date === iso(cutoff + 1).slice(0, 10)).pending, 1);
+  const next = await (await read('?page=2')).json();
+  assert.equal(next.page, 2);
+  assert.deepEqual(next.subscribers.map(row => row.email), ['tied23@example.com', 'historical@example.com']);
+  const pending = await (await read('?status=pending')).json();
+  assert.equal(pending.total, 1);
+  assert.deepEqual(pending.daily, report.daily);
+  assert.deepEqual(pending.subscribers, [{ email: 'pending@example.com', status: 'pending',
+    requestedAt: iso(cutoff + 1), confirmedAt: null, demoSentAt: null, releaseSentAt: null }]);
+  const confirmed = await (await read('?page=2&status=confirmed')).json();
+  assert.equal(confirmed.total, 26);
+  assert.deepEqual(confirmed.subscribers.map(row => row.email), ['historical@example.com']);
+  const second = await (await mf.dispatchFetch('https://console.test/api/wishlists/second', { headers })).json();
+  assert.equal(second.resourceId, 'second');
+  assert.equal(second.total, 1);
+  assert.deepEqual(second.subscribers.map(row => row.email), ['separate@example.com']);
 });
 
 const expensesUrl = 'https://console.test/api/expenses';

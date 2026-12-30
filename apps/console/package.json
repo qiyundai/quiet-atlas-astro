@@ -18,6 +18,9 @@
     "deploy": "npm run validate && node tools/deploy.mjs"
   },
   "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    },
     "@astrojs/react": {
       "@vitejs/plugin-react": "6.1.1"
     },
