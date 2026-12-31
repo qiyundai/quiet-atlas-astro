@@ -35,6 +35,14 @@
 }
 
 @media (max-width: 48rem) {
+  .section-heading:has(.wishlist-links) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .section-heading > .toolbar:has(.wishlist-links) { display: contents; }
+  .wishlist-links { grid-area: 2 / 1 / auto / -1; }
+  .wishlist-links a { flex: auto; }
+
   .wishlist-people, .wishlist-people tbody, .wishlist-people th { display: block; }
   .wishlist-people thead { position: absolute; clip-path: inset(50%); }
   .wishlist-people tr {

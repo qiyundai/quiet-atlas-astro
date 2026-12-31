@@ -1,5 +1,10 @@
 # Add a workspace
 
+For a new title with a website wishlist, follow the [wishlist guide](README.md#wishlists).
+Its registry entry creates the game workspace and Overview card. Do not also
+add a duplicate catalog entry. An optional game-specific Astro workspace
+appears below the wishlist report.
+
 Owner tools such as [Expenses](EXPENSES.md) sit alongside the resource
 catalog. Give a cross-project tool its own page, a Console navigation link
 in `src/layouts/Console.astro` and an icon in `src/components/Icon.astro`.

@@ -34,6 +34,18 @@ function report(status = 'all', page = 1, rows = subscribers): WishlistReport {
   };
 }
 
+test('An unknown wishlist game never falls back to another subscriber list', async ({ page }) => {
+  const contacts: string[] = [];
+  await page.route('**/api/wishlists/**', route => {
+    contacts.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: report() });
+  });
+  await page.goto('/wishlists/?game=invalid');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Subscribers' })).toHaveCount(0);
+  expect(contacts).toEqual([]);
+});
+
 test('Wishlists page through signups and reset to the first page on status change', async ({ page }, info) => {
   let available = true;
   await page.route(endpoint, route => {

@@ -1,4 +1,5 @@
 import type { Resource, ResourceDefinition } from './contracts';
+import { wishlistGames } from './wishlists';
 
 const catalog = [
   {
@@ -22,6 +23,14 @@ const catalog = [
     description: 'Opt-in play counts, return rates and Daily Well purchases.',
     migration: 'linked', capabilities: ['play-counts']
   },
+  ...wishlistGames.map(({ id, name }) => ({
+    id, name, kind: 'game',
+    description: 'Website wishlist signups and email confirmations.',
+    migration: 'linked', capabilities: ['website-wishlist'],
+    snapshot: [
+      ['confirmed', 'Confirmed emails'], ['pending', 'Pending'], ['last7Days', 'Signups · 7 days']
+    ]
+  } as const)),
   {
     id: 'nomadic-hearth', name: 'Nomadic Hearth', kind: 'game',
     description: 'Monitoring and administration are planned.',

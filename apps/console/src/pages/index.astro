@@ -51,7 +51,10 @@ const kinds = { site: 'Website', app: 'Application', game: 'Game' };
               <div><dt>{label}</dt><dd data-key={key}>—</dd></div>
             ))}
           </dl>
-          <p class="caption" data-collected role="status">Loading game data…</p>
+          <div class="section-heading caption">
+            <p data-collected role="status">Loading game data…</p>
+            {resource.capabilities.includes('website-wishlist') && <a href={`/wishlists/?game=${resource.id}`}>Website wishlist</a>}
+          </div>
         </article>
       ))}
       {eosGame && <EosStatus game={eosGame} />}

@@ -39,6 +39,7 @@ The browser tests provide synthetic data for populated, empty and failed states.
 | King’s Search | KINGS_API, KINGS_ADMIN, KINGS_STAGE | Reachability, players, characters, campaigns, slots, invitations and audit |
 | Darts vs Squirts | DARTS_ALPHA and Epic’s public component feed | Opt-in client events, feedback and platform status |
 | Bullet Well | BULLET_WELL_COUNTS | Opt-in play counts for 7, 30 or 90 UTC days |
+| [Trashy StrYEET](https://admin.quietatlas.io/games/trashy-stryeet/) | Website wishlist | Confirmed and pending counts, signup trends and links to the signup form and subscribers |
 | Lacuna | LACUNA_OPS | Maintenance, accounts, sign-in requests, storage and reflection budget |
 | Quiet Atlas website | Fixed public URL and ACCOUNT_REPORTS | Availability, traffic, performance ratings and published build |
 | Nomadic Hearth | Planned | Reserved route with no probe |
@@ -48,6 +49,10 @@ The browser tests provide synthetic data for populated, empty and failed states.
 | [Expenses](EXPENSES.md) | Private EXPENSES D1 database | Paid charges, evidence, draft approvals, browser pairing and reconciliation |
 
 ### Wishlists
+
+Open a game from **Games** or its Overview card to see aggregate counts.
+The game summary never queries subscriber addresses. **View subscribers**
+opens the matching list in **Wishlists** using the game's public slug.
 
 Choose a game to see its current list. Only confirmed addresses can receive
 announcements. The status filter applies to the subscriber table. The daily
@@ -64,8 +69,11 @@ using [the website schema](../../db/wishlist.sql). Then follow these steps.
    [wrangler.jsonc](wrangler.jsonc). Use a unique binding ending in `_WISHLIST`.
    Leave local and receipts configurations disconnected.
 2. Add the public game slug, display name and binding to
-   [wishlistGames](shared/wishlists.ts). The same entry powers the selector,
-   the link to `/games/<slug>/#wishlist` and the owner API allowlist.
+   [wishlistGames](shared/wishlists.ts). New titles automatically get a Games
+   link, Overview snapshot, game dashboard and subscriber list. The same entry
+   powers the link to `/games/<slug>/#wishlist` and the owner API allowlist.
+   Keep each slug unique in the game catalog. When extending an existing
+   workspace, preserve its existing summary and capabilities.
 3. Run the release checks below. After publishing, select both games in the
    owner console and verify each against its own website list. Never seed
    production with test addresses.

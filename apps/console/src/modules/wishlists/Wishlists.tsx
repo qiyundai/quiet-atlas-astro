@@ -1,72 +1,13 @@
 import { useState } from 'react';
 import {
-  wishlistDays, wishlistExpirySeconds, wishlistGames, wishlistPageSize, type WishlistFilter, type WishlistReport
+  wishlistGames, wishlistPageSize, type WishlistFilter, type WishlistReport
 } from '../../../shared/wishlists';
-import { Report, Stat, Timestamp } from '../Report';
-import './wishlists.css';
+import { Report, Timestamp } from '../Report';
+import { WishlistTotals } from './GameWishlist';
 
-type Daily = WishlistReport['daily'];
 type Subscriber = WishlistReport['subscribers'][number];
 const integer = new Intl.NumberFormat();
-const dayLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dateLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const week = 7;
-
-function signups(days: Daily) {
-  return days.reduce((sum, day) => sum + day.confirmed + day.pending, 0);
-}
-
-function Trend({ daily }: { daily: Daily }) {
-  const peak = Math.max(...daily.map(day => day.confirmed + day.pending));
-  const height = 100;
-  const barWidth = 0.78;
-  const tick = (date: string) => dayLabel.format(new Date(date));
-  return (
-    <section className="panel stack">
-      <div className="section-heading">
-        <div>
-          <h2>Daily signups</h2>
-          <p>Grouped by the latest signup date (UTC). Excludes expired requests and unsubscribes.</p>
-        </div>
-        <div className="toolbar wishlist-key">
-          <span>Confirmed</span><span>Pending</span>
-        </div>
-      </div>
-      {peak > 0 ? <>
-        <figure className="wishlist-chart">
-          <svg viewBox={`0 0 ${daily.length} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-            {daily.map(({ date, confirmed, pending }, i) => {
-              const x = i + (1 - barWidth) / 2;
-              const base = height - confirmed * height / peak;
-              const top = base - pending * height / peak;
-              return <g key={date}>
-                <title>{tick(date)} · {confirmed} confirmed · {pending} pending</title>
-                <rect x={x} width={barWidth} y={base} height={height - base} />
-                <rect x={x} width={barWidth} y={top} height={base - top} />
-              </g>;
-            })}
-          </svg>
-          <figcaption>
-            <span>{tick(daily[0].date)}</span>
-            <span>Peak day · {integer.format(peak)}</span>
-            <span>{tick(daily[daily.length - 1].date)}</span>
-          </figcaption>
-        </figure>
-        <details>
-          <summary>Daily counts</summary>
-          <div role="region" className="table-scroll" tabIndex={0} aria-label="Daily signup counts">
-            <table>
-              <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Confirmed</th><th scope="col">Pending</th><th scope="col">Total</th></tr></thead>
-              <tbody>{[...daily].reverse().map(day => <tr key={day.date}>
-                <th scope="row">{day.date}</th><td>{day.confirmed}</td><td>{day.pending}</td><td>{day.confirmed + day.pending}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        </details>
-      </> : <p>No signups in the last {wishlistDays} days.</p>}
-    </section>
-  );
-}
 
 function DateStamp({ value }: { value: string }) {
   return <time dateTime={value} title={new Date(value).toUTCString()}>{dateLabel.format(new Date(value))}</time>;
@@ -134,13 +75,21 @@ function Subscribers({ data, status, setStatus, setPage }: {
 }
 
 export default function Wishlists() {
-  const [game, setGame] = useState<string>(wishlistGames[0].id);
+  const [game, setGame] = useState(() => {
+    const ids = new URLSearchParams(location.search).getAll('game');
+    return ids.length > 1 ? '' : ids[0] ?? wishlistGames[0].id;
+  });
   const [status, setStatus] = useState<WishlistFilter>('all');
   const [page, setPage] = useState(1);
+  if (!wishlistGames.some(entry => entry.id === game)) {
+    return <p role="alert" className="notice">Unknown game. <a href="/wishlists/">Choose a wishlist</a></p>;
+  }
   const controls = (
     <label className="toolbar">Game
       <select value={game} onChange={event => {
-        setGame(event.target.value);
+        const id = event.target.value;
+        history.replaceState(null, '', `/wishlists/?game=${id}`);
+        setGame(id);
         setStatus('all');
         setPage(1);
       }}>
@@ -152,16 +101,10 @@ export default function Wishlists() {
     <Report<WishlistReport> title="Current list" controls={controls}
       path={`/api/wishlists/${game}?status=${status}&page=${page}`} resourceId={game}>
       {data => <>
-        <div className="panel metrics">
-          <Stat label="Confirmed" value={data.confirmed} format={integer} note="Email verified" />
-          <Stat label="Pending" value={data.pending} format={integer} note={`Link valid for ${wishlistExpirySeconds / 3600} hours`} />
-          <Stat label="Last 7 days" value={signups(data.daily.slice(-week))} format={integer} note="Signups still on list" />
-          <Stat label={`Last ${wishlistDays} days`} value={signups(data.daily)} format={integer} note="Signups still on list" />
-        </div>
-        {data.confirmed + data.pending ? <>
-          <Trend daily={data.daily} />
+        <WishlistTotals data={data} />
+        {data.confirmed + data.pending ?
           <Subscribers data={data} status={status} setStatus={value => { setStatus(value); setPage(1); }} setPage={setPage} />
-        </> : <section className="panel stack">
+        : <section className="panel stack">
           <h2>No signups yet.</h2>
           <p>New signups appear here as pending. Once someone confirms their email, they can receive demo and release announcements.</p>
           <div><a href={`https://quietatlas.io/games/${game}/#wishlist`}>View signup form ↗</a></div>
